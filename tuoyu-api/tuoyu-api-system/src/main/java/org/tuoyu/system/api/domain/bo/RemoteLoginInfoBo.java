@@ -10,9 +10,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 系统访问记录表 sys_login_info
+ * 登录日志（跨模块传递，由认证服务产生、系统模块写入 sys_login_info）
  *
- * @author Lion Li
+ * @author tuoyu
  */
 @Data
 @NoArgsConstructor
@@ -22,12 +22,12 @@ public class RemoteLoginInfoBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 访问ID
+     * 日志主键
      */
     private Long infoId;
 
     /**
-     * 用户账号
+     * 用户账号（用户名、手机号或邮箱）
      */
     private String userName;
 
@@ -42,7 +42,7 @@ public class RemoteLoginInfoBo implements Serializable {
     private String deviceType;
 
     /**
-     * 登录IP地址
+     * 登录 IP 地址
      */
     private String ipaddr;
 
@@ -62,7 +62,7 @@ public class RemoteLoginInfoBo implements Serializable {
     private String os;
 
     /**
-     * 登录状态（0成功 1失败）
+     * 登录状态（0 成功 1 失败）
      */
     private String status;
 
@@ -72,7 +72,7 @@ public class RemoteLoginInfoBo implements Serializable {
     private String msg;
 
     /**
-     * 访问时间
+     * 登录时间（登录发生的时间，日志可能异步写入）
      */
     private LocalDateTime loginTime;
 

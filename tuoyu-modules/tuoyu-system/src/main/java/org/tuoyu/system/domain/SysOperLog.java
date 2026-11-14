@@ -9,11 +9,12 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 操作日志记录表 oper_log
+ * 操作日志实体。
+ * <p>
+ * 日志表没有创建者等审计字段，不继承实体基类；{@code tenantId} 在插入时由框架按当前租户填写。
  *
- * @author Lion Li
+ * @author tuoyu
  */
-
 @Data
 @TableName("sys_oper_log")
 public class SysOperLog implements Serializable {
@@ -22,14 +23,14 @@ public class SysOperLog implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 所属租户：插入时由框架按当前租户填写
+     * 租户编号
      */
     private String tenantId;
 
     /**
      * 日志主键
      */
-    @TableId(value = "oper_id")
+    @TableId("oper_id")
     private Long operId;
 
     /**
@@ -38,12 +39,12 @@ public class SysOperLog implements Serializable {
     private String title;
 
     /**
-     * 业务类型（0其它 1新增 2修改 3删除）
+     * 业务类型（0 其它 1 新增 2 修改 3 删除……，见 AuditAction）
      */
     private Integer businessType;
 
     /**
-     * 请求方法
+     * 方法名称
      */
     private String method;
 
@@ -53,7 +54,7 @@ public class SysOperLog implements Serializable {
     private String requestMethod;
 
     /**
-     * 操作类别（0其它 1后台用户 2手机端用户）
+     * 操作类别（0 其它 1 后台用户 2 手机端用户）
      */
     private Integer operatorType;
 
@@ -63,12 +64,12 @@ public class SysOperLog implements Serializable {
     private String operName;
 
     /**
-     * 操作用户ID
+     * 操作用户 ID
      */
     private Long userId;
 
     /**
-     * 操作部门ID
+     * 操作部门 ID
      */
     private Long deptId;
 
@@ -88,7 +89,7 @@ public class SysOperLog implements Serializable {
     private String deviceType;
 
     /**
-     * 浏览器类型
+     * 浏览器
      */
     private String browser;
 
@@ -98,7 +99,7 @@ public class SysOperLog implements Serializable {
     private String os;
 
     /**
-     * 请求url
+     * 请求地址
      */
     private String operUrl;
 
@@ -123,7 +124,7 @@ public class SysOperLog implements Serializable {
     private String jsonResult;
 
     /**
-     * 操作状态（0正常 1异常）
+     * 状态（0 正常 1 异常）
      */
     private Integer status;
 
@@ -138,7 +139,7 @@ public class SysOperLog implements Serializable {
     private LocalDateTime operTime;
 
     /**
-     * 消耗时间
+     * 消耗时间（毫秒）
      */
     private Long costTime;
 

@@ -9,22 +9,21 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 系统访问记录业务对象 sys_login_info
+ * 登录日志对象（列表条件与写入）。日志由框架的事件监听器产生，不需要前端校验
  *
- * @author Michelle.Chung
+ * @author tuoyu
  */
-
 @Data
 @AutoMapper(target = SysLoginInfo.class, reverseConvertGenerate = false)
 public class SysLoginInfoBo {
 
     /**
-     * 访问ID
+     * 日志主键
      */
     private Long infoId;
 
     /**
-     * 用户账号
+     * 用户账号（用户名、手机号或邮箱）
      */
     private String userName;
 
@@ -39,7 +38,7 @@ public class SysLoginInfoBo {
     private String deviceType;
 
     /**
-     * 登录IP地址
+     * 登录 IP 地址
      */
     private String ipaddr;
 
@@ -59,7 +58,7 @@ public class SysLoginInfoBo {
     private String os;
 
     /**
-     * 登录状态（0成功 1失败）
+     * 登录状态（0 成功 1 失败）
      */
     private String status;
 
@@ -69,14 +68,13 @@ public class SysLoginInfoBo {
     private String msg;
 
     /**
-     * 访问时间
+     * 登录时间
      */
     private LocalDateTime loginTime;
 
     /**
-     * 请求参数
+     * 请求参数（区间查询的起止值）
      */
     private Map<String, Object> params = new HashMap<>();
-
 
 }

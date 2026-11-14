@@ -1,9 +1,7 @@
 package org.tuoyu.system.domain.bo;
 
 import io.github.linpeilie.annotations.AutoMapper;
-import io.github.linpeilie.annotations.AutoMappers;
 import lombok.Data;
-import org.tuoyu.common.log.event.OperLogEvent;
 import org.tuoyu.system.domain.SysOperLog;
 
 import java.time.LocalDateTime;
@@ -11,17 +9,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 操作日志记录业务对象 sys_oper_log
+ * 操作日志对象（列表条件与写入）。日志由框架的事件监听器产生，不需要前端校验
  *
- * @author Michelle.Chung
- * @date 2023-02-07
+ * @author tuoyu
  */
-
 @Data
-@AutoMappers({
-    @AutoMapper(target = SysOperLog.class, reverseConvertGenerate = false),
-    @AutoMapper(target = OperLogEvent.class)
-})
+@AutoMapper(target = SysOperLog.class, reverseConvertGenerate = false)
 public class SysOperLogBo {
 
     /**
@@ -30,17 +23,17 @@ public class SysOperLogBo {
     private Long operId;
 
     /**
-     * 模块标题
+     * 操作模块
      */
     private String title;
 
     /**
-     * 业务类型（0其它 1新增 2修改 3删除）
+     * 业务类型（0 其它 1 新增 2 修改 3 删除……）
      */
     private Integer businessType;
 
     /**
-     * 业务类型数组
+     * 业务类型列表（按多个业务类型查询）
      */
     private Integer[] businessTypes;
 
@@ -55,7 +48,7 @@ public class SysOperLogBo {
     private String requestMethod;
 
     /**
-     * 操作类别（0其它 1后台用户 2手机端用户）
+     * 操作类别（0 其它 1 后台用户 2 手机端用户）
      */
     private Integer operatorType;
 
@@ -65,12 +58,12 @@ public class SysOperLogBo {
     private String operName;
 
     /**
-     * 操作用户ID
+     * 操作用户 ID
      */
     private Long userId;
 
     /**
-     * 操作部门ID
+     * 操作部门 ID
      */
     private Long deptId;
 
@@ -90,7 +83,7 @@ public class SysOperLogBo {
     private String deviceType;
 
     /**
-     * 浏览器类型
+     * 浏览器
      */
     private String browser;
 
@@ -100,12 +93,12 @@ public class SysOperLogBo {
     private String os;
 
     /**
-     * 请求URL
+     * 请求地址
      */
     private String operUrl;
 
     /**
-     * 主机地址
+     * 操作地址
      */
     private String operIp;
 
@@ -125,7 +118,7 @@ public class SysOperLogBo {
     private String jsonResult;
 
     /**
-     * 操作状态（0正常 1异常）
+     * 状态（0 正常 1 异常）
      */
     private Integer status;
 
@@ -140,12 +133,12 @@ public class SysOperLogBo {
     private LocalDateTime operTime;
 
     /**
-     * 消耗时间
+     * 消耗时间（毫秒）
      */
     private Long costTime;
 
     /**
-     * 请求参数
+     * 请求参数（区间查询的起止值）
      */
     private Map<String, Object> params = new HashMap<>();
 

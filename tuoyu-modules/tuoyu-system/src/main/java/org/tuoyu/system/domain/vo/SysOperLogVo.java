@@ -12,12 +12,10 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-
 /**
- * 操作日志记录视图对象 sys_oper_log
+ * 操作日志视图（列表、导出）
  *
- * @author Michelle.Chung
- * @date 2023-02-07
+ * @author tuoyu
  */
 @Data
 @ExcelIgnoreUnannotated
@@ -34,20 +32,20 @@ public class SysOperLogVo implements Serializable {
     private Long operId;
 
     /**
-     * 模块标题
+     * 操作模块
      */
     @ExcelProperty(value = "操作模块")
     private String title;
 
     /**
-     * 业务类型（0其它 1新增 2修改 3删除）
+     * 业务类型（0 其它 1 新增 2 修改 3 删除……）
      */
     @ExcelProperty(value = "业务类型", converter = ExcelDictConvert.class)
     @ExcelDictFormat(dictType = "sys_oper_type")
     private Integer businessType;
 
     /**
-     * 业务类型数组
+     * 业务类型列表（查询条件用，不导出）
      */
     private Integer[] businessTypes;
 
@@ -64,7 +62,7 @@ public class SysOperLogVo implements Serializable {
     private String requestMethod;
 
     /**
-     * 操作类别（0其它 1后台用户 2手机端用户）
+     * 操作类别（0 其它 1 后台用户 2 手机端用户）
      */
     @ExcelProperty(value = "操作类别", converter = ExcelDictConvert.class)
     @ExcelDictFormat(readConverterExp = "0=其它,1=后台用户,2=手机端用户")
@@ -77,13 +75,13 @@ public class SysOperLogVo implements Serializable {
     private String operName;
 
     /**
-     * 操作用户ID
+     * 操作用户 ID
      */
     @ExcelProperty(value = "操作用户ID")
     private Long userId;
 
     /**
-     * 操作部门ID
+     * 操作部门 ID
      */
     @ExcelProperty(value = "操作部门ID")
     private Long deptId;
@@ -108,7 +106,7 @@ public class SysOperLogVo implements Serializable {
     private String deviceType;
 
     /**
-     * 浏览器类型
+     * 浏览器
      */
     @ExcelProperty(value = "浏览器")
     private String browser;
@@ -120,13 +118,13 @@ public class SysOperLogVo implements Serializable {
     private String os;
 
     /**
-     * 请求URL
+     * 请求地址
      */
     @ExcelProperty(value = "请求地址")
     private String operUrl;
 
     /**
-     * 主机地址
+     * 操作地址
      */
     @ExcelProperty(value = "操作地址")
     private String operIp;
@@ -150,7 +148,7 @@ public class SysOperLogVo implements Serializable {
     private String jsonResult;
 
     /**
-     * 操作状态（0正常 1异常）
+     * 状态（0 正常 1 异常）
      */
     @ExcelProperty(value = "状态", converter = ExcelDictConvert.class)
     @ExcelDictFormat(dictType = "sys_common_status")
@@ -169,8 +167,9 @@ public class SysOperLogVo implements Serializable {
     private LocalDateTime operTime;
 
     /**
-     * 消耗时间
+     * 消耗时间（毫秒）
      */
     @ExcelProperty(value = "消耗时间")
     private Long costTime;
+
 }

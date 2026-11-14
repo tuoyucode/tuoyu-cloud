@@ -15,9 +15,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 社会化关系业务对象 sys_social
+ * 第三方账号绑定对象（新增、修改时按分组校验必填项）
  *
- * @author Lion Li
+ * @author tuoyu
  */
 @Data
 @NoArgsConstructor
@@ -34,13 +34,13 @@ public class SysSocialBo implements Serializable {
     private Long id;
 
     /**
-     * 认证唯一ID
+     * 第三方平台的唯一 ID（来源 + 平台用户 ID）
      */
     @NotBlank(message = "的唯一ID不能为空", groups = {OnCreate.class, OnUpdate.class})
     private String authId;
 
     /**
-     * 用户来源
+     * 第三方来源（gitee、dingtalk……）
      */
     @NotBlank(message = "用户来源不能为空", groups = {OnCreate.class, OnUpdate.class})
     private String source;
@@ -52,93 +52,93 @@ public class SysSocialBo implements Serializable {
     private String accessToken;
 
     /**
-     * 用户的授权令牌的有效期，部分平台可能没有
+     * 令牌有效期（秒）
      */
     private int expireIn;
 
     /**
-     * 刷新令牌，部分平台可能没有
+     * 刷新令牌
      */
     private String refreshToken;
 
     /**
-     * 平台唯一id
+     * 平台用户的开放 ID
      */
     private String openId;
 
     /**
-     * 用户的 ID
+     * 用户的 ID（数字字段，用非空约束）
      */
-    @NotBlank(message = "用户的 ID不能为空", groups = {OnCreate.class, OnUpdate.class})
+    @NotNull(message = "用户的 ID不能为空", groups = {OnCreate.class, OnUpdate.class})
     private Long userId;
 
     /**
-     * 平台的授权信息，部分平台可能没有
+     * 授权码
      */
     private String accessCode;
 
     /**
-     * 用户的 unionid
+     * 平台用户的unionId
      */
     private String unionId;
 
     /**
-     * 授予的权限，部分平台可能没有
+     * 授权范围
      */
     private String scope;
 
     /**
-     * 授权的第三方账号
+     * 平台用户的账号
      */
     private String userName;
 
     /**
-     * 授权的第三方昵称
+     * 平台用户的昵称
      */
     private String nickName;
 
     /**
-     * 授权的第三方邮箱
+     * 平台用户的邮箱
      */
     private String email;
 
     /**
-     * 授权的第三方头像地址
+     * 平台用户的头像
      */
     private String avatar;
 
     /**
-     * 个别平台的授权信息，部分平台可能没有
+     * 令牌类型
      */
     private String tokenType;
 
     /**
-     * id token，部分平台可能没有
+     * ID 令牌
      */
     private String idToken;
 
     /**
-     * 小米平台用户的附带属性，部分平台可能没有
+     * MAC 算法
      */
     private String macAlgorithm;
 
     /**
-     * 小米平台用户的附带属性，部分平台可能没有
+     * MAC 密钥
      */
     private String macKey;
 
     /**
-     * 用户的授权code，部分平台可能没有
+     * 授权码（code）
      */
     private String code;
 
     /**
-     * Twitter平台用户的附带属性，部分平台可能没有
+     * OAuth 令牌
      */
     private String oauthToken;
 
     /**
-     * Twitter平台用户的附带属性，部分平台可能没有
+     * OAuth 令牌密钥
      */
     private String oauthTokenSecret;
 
@@ -146,6 +146,5 @@ public class SysSocialBo implements Serializable {
      * 请求参数
      */
     private Map<String, Object> params = new HashMap<>();
-
 
 }

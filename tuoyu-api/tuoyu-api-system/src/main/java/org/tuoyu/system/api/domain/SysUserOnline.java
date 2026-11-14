@@ -7,9 +7,11 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 当前在线会话
+ * 在线会话（登录成功后写入缓存，在线用户监控与个人中心的在线设备从这里读取）。
+ * <p>
+ * {@code tokenId} 是令牌原值，只在缓存与模块间传递时存在，返回给前端的视图统一换成会话编号。
  *
- * @author Lion Li
+ * @author tuoyu
  */
 @Data
 @NoArgsConstructor
@@ -19,7 +21,7 @@ public class SysUserOnline implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 会话编号
+     * 令牌 ID（令牌原值）
      */
     private String tokenId;
 
@@ -44,12 +46,12 @@ public class SysUserOnline implements Serializable {
     private String deviceType;
 
     /**
-     * 登录IP地址
+     * 登录 IP 地址
      */
     private String ipaddr;
 
     /**
-     * 登录地址
+     * 登录地点
      */
     private String loginLocation;
 
@@ -64,7 +66,7 @@ public class SysUserOnline implements Serializable {
     private String os;
 
     /**
-     * 登录时间
+     * 登录时间（毫秒时间戳）
      */
     private Long loginTime;
 

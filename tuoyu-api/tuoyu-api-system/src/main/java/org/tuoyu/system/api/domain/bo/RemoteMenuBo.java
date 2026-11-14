@@ -11,9 +11,9 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 业务模块声明的一个菜单（目录、页面或按钮）。
+ * 业务模块登记的菜单声明（随模块发布，启动后交给系统模块写入菜单表）。
  * <p>
- * 菜单 ID 由模块固定分配（同一个菜单在所有环境中 ID 相同），上级为 0 表示顶级目录。
+ * 只声明菜单本身的信息；模块标识由登记接口传入，权限码必须以它开头。
  *
  * @author tuoyu
  */
@@ -25,13 +25,13 @@ public class RemoteMenuBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 菜单 ID
+     * 菜单 ID（模块间约定的固定值，与菜单种子数据在同一号段）
      */
     @NotNull(message = "菜单 ID 不能为空")
     private Long menuId;
 
     /**
-     * 上级菜单 ID，0 表示顶级
+     * 上级菜单 ID
      */
     @NotNull(message = "上级菜单 ID 不能为空")
     private Long parentId;
@@ -49,38 +49,38 @@ public class RemoteMenuBo implements Serializable {
     private Integer orderNum;
 
     /**
-     * 路由地址（目录、页面）
+     * 路由地址
      */
     @Size(max = 200, message = "路由地址不能超过 200 个字符")
     private String path;
 
     /**
-     * 前端页面路径（views 下的相对路径，不带 .vue）
+     * 页面路径（前端 views 下的位置）
      */
     @Size(max = 255, message = "页面路径不能超过 255 个字符")
     private String component;
 
     /**
-     * 菜单类型（M 目录、C 页面、F 按钮）
+     * 菜单类型（M 目录 C 菜单 F 按钮）
      */
     @NotBlank(message = "菜单类型不能为空")
     @Pattern(regexp = "[MCF]", message = "菜单类型只能是 M、C、F")
     private String menuType;
 
     /**
-     * 是否显示（0 显示、1 隐藏），为空时显示
+     * 显示状态（0 显示 1 隐藏）
      */
     @Pattern(regexp = "[01]", message = "显示状态只能是 0 或 1")
     private String visible;
 
     /**
-     * 权限码，必须以模块标识开头（例如 demo:order:list）
+     * 权限码（必须以“模块标识:”开头，由登记接口校验）
      */
     @Size(max = 100, message = "权限码不能超过 100 个字符")
     private String perms;
 
     /**
-     * 图标（Iconify 名称，例如 lucide:factory）
+     * 菜单图标（Iconify 名称）
      */
     @Size(max = 100, message = "图标不能超过 100 个字符")
     private String icon;

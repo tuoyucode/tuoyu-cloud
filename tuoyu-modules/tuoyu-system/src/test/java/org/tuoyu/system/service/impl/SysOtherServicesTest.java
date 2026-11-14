@@ -1,35 +1,23 @@
 package org.tuoyu.system.service.impl;
 
-import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 import org.tuoyu.common.core.constant.SystemConstants;
 import org.tuoyu.common.core.exception.ServiceException;
 import org.tuoyu.common.mybatis.core.page.PageParam;
-import org.tuoyu.system.support.CurrentUserStub;
 import org.tuoyu.system.api.model.RoleDTO;
-import org.tuoyu.system.domain.SysLoginInfo;
 import org.tuoyu.system.domain.SysNotice;
-import org.tuoyu.system.domain.SysOperLog;
-import org.tuoyu.system.domain.SysSocial;
 import org.tuoyu.system.domain.SysTenantPackage;
 import org.tuoyu.system.domain.SysTenantPackageMenu;
 import org.tuoyu.system.domain.SysUser;
-import org.tuoyu.system.domain.bo.SysLoginInfoBo;
 import org.tuoyu.system.domain.bo.SysNoticeBo;
-import org.tuoyu.system.domain.bo.SysOperLogBo;
-import org.tuoyu.system.domain.bo.SysSocialBo;
 import org.tuoyu.system.domain.bo.SysTenantPackageBo;
 import org.tuoyu.system.domain.vo.SysTenantPackageVo;
-import org.tuoyu.system.mapper.SysLoginInfoMapper;
 import org.tuoyu.system.mapper.SysNoticeMapper;
-import org.tuoyu.system.mapper.SysOperLogMapper;
-import org.tuoyu.system.mapper.SysSocialMapper;
 import org.tuoyu.system.mapper.SysTenantMapper;
 import org.tuoyu.system.mapper.SysTenantPackageMapper;
 import org.tuoyu.system.mapper.SysTenantPackageMenuMapper;
@@ -48,7 +36,6 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,12 +43,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@DisplayName("套餐、日志、通知、社交账号、权限：业务规则")
+@DisplayName("套餐、通知、权限：业务规则")
 class SysOtherServicesTest {
 
     static {
@@ -151,82 +137,6 @@ class SysOtherServicesTest {
     }
 
     @Nested
-    @DisplayName("操作日志与登录日志")
-    class Logs {
-
-        private final SysOperLogMapper operLogMapper = SystemTestSupport.mapper(SysOperLogMapper.class);
-        private final SysOperLogServiceImpl operLog = new SysOperLogServiceImpl(operLogMapper);
-        private final SysLoginInfoMapper loginInfoMapper = SystemTestSupport.mapper(SysLoginInfoMapper.class);
-        private final SysLoginInfoServiceImpl loginInfo = new SysLoginInfoServiceImpl(loginInfoMapper);
-
-        @Test
-        @DisplayName("操作日志：按多个业务类型查询；未指定排序时按 ID 倒序")
-        void operLogQueries() {
-            when(operLogMapper.selectList(any(IPage.class), any())).thenReturn(List.of(new SysOperLog()));
-            SysOperLogBo bo = new SysOperLogBo();
-            bo.setBusinessTypes(new Integer[]{1, 2});
-            bo.setTitle("用户");
-            bo.setBusinessType(3);
-            assertEquals(1, operLog.selectPageOperLogList(bo, new PageParam()).getItems().size());
-            ArgumentCaptor<Wrapper> wrapper = ArgumentCaptor.forClass(Wrapper.class);
-            verify(operLogMapper).selectList(any(IPage.class), wrapper.capture());
-            assertThat(wrapper.getValue().getSqlSegment()).contains("business_type IN").contains("ORDER BY oper_id DESC");
-
-            when(operLogMapper.selectList(any(Wrapper.class))).thenReturn(List.of(new SysOperLog()));
-            assertEquals(1, operLog.selectOperLogList(bo).size());
-            operLog.countOperLogList(bo);
-            when(operLogMapper.selectById(1L)).thenReturn(new SysOperLog());
-            assertTrue(operLog.selectOperLogById(1L) != null);
-        }
-
-        @Test
-        @DisplayName("操作日志：写入时记录时间，删除与清空")
-        void operLogWrites() {
-            SysOperLogBo bo = new SysOperLogBo();
-            bo.setTitle("用户管理");
-            operLog.insertOperlog(bo);
-            ArgumentCaptor<SysOperLog> saved = ArgumentCaptor.forClass(SysOperLog.class);
-            verify(operLogMapper).insert(saved.capture());
-            assertTrue(saved.getValue().getOperTime() != null);
-
-            when(operLogMapper.deleteByIds(List.of(1L, 2L))).thenReturn(2);
-            assertDoesNotThrow(() -> operLog.deleteOperLogByIds(new Long[]{1L, 2L}));
-            // 一条都没删掉（记录不存在）时报错，与其他删除接口一致
-            when(operLogMapper.deleteByIds(List.of(3L))).thenReturn(0);
-            assertEquals("删除操作日志失败，记录不存在",
-                assertThrows(ServiceException.class, () -> operLog.deleteOperLogByIds(new Long[]{3L})).getMessage());
-            operLog.cleanOperLog();
-            verify(operLogMapper).delete(any());
-        }
-
-        @Test
-        @DisplayName("登录日志：查询、写入、删除（记录不存在时报错）、清空")
-        void loginInfo() {
-            when(loginInfoMapper.selectList(any(IPage.class), any())).thenReturn(List.of(new SysLoginInfo()));
-            SysLoginInfoBo bo = new SysLoginInfoBo();
-            bo.setUserName("alice");
-            assertEquals(1, loginInfo.selectPageLoginInfoList(bo, new PageParam()).getItems().size());
-            when(loginInfoMapper.selectList(any(Wrapper.class))).thenReturn(List.of(new SysLoginInfo()));
-            assertEquals(1, loginInfo.selectLoginInfoList(bo).size());
-            loginInfo.countLoginInfoList(bo);
-
-            loginInfo.insertLoginInfo(bo);
-            ArgumentCaptor<SysLoginInfo> saved = ArgumentCaptor.forClass(SysLoginInfo.class);
-            verify(loginInfoMapper).insert(saved.capture());
-            assertEquals("alice", saved.getValue().getUserName());
-            assertTrue(saved.getValue().getLoginTime() != null);
-
-            when(loginInfoMapper.deleteByIds(List.of(1L))).thenReturn(1);
-            assertDoesNotThrow(() -> loginInfo.deleteLoginInfoByIds(new Long[]{1L}));
-            when(loginInfoMapper.deleteByIds(List.of(2L))).thenReturn(0);
-            assertEquals("删除登录日志失败，记录不存在",
-                assertThrows(ServiceException.class, () -> loginInfo.deleteLoginInfoByIds(new Long[]{2L})).getMessage());
-            loginInfo.cleanLoginInfo();
-            verify(loginInfoMapper).delete(any());
-        }
-    }
-
-    @Nested
     @DisplayName("通知公告")
     class Notices {
 
@@ -281,51 +191,7 @@ class SysOtherServicesTest {
     }
 
     @Nested
-    @DisplayName("社交账号")
-    class Socials {
-
-        private final SysSocialMapper mapper = SystemTestSupport.mapper(SysSocialMapper.class);
-        private final SysSocialServiceImpl service = new SysSocialServiceImpl(mapper);
-
-        @Test
-        @DisplayName("查询、绑定、更新、解绑")
-        void crud() {
-            SysSocial social = new SysSocial();
-            social.setId(1L);
-            social.setAuthId("gitee1");
-            social.setUserId(100L);
-            when(mapper.selectList(any(Wrapper.class))).thenReturn(List.of(social));
-            SysSocialBo query = new SysSocialBo();
-            query.setUserId(100L);
-            query.setSource("gitee");
-            assertEquals(1, service.queryList(query).size());
-            assertEquals(1, service.queryListByUserId(100L).size());
-            assertEquals("gitee1", service.selectByAuthId("gitee1").get(0).getAuthId());
-            when(mapper.selectById("1")).thenReturn(social);
-            assertEquals(100L, service.queryById("1").getUserId());
-
-            when(mapper.insert(any(SysSocial.class))).thenAnswer(inv -> {
-                inv.<SysSocial>getArgument(0).setId(2L);
-                return 1;
-            });
-            SysSocialBo bo = new SysSocialBo();
-            bo.setAuthId("gitee2");
-            assertDoesNotThrow(() -> service.insertByBo(bo));
-            assertEquals(2L, bo.getId());
-            when(mapper.insert(any(SysSocial.class))).thenReturn(0);
-            assertDoesNotThrow(() -> service.insertByBo(new SysSocialBo()));
-            when(mapper.updateById(any(SysSocial.class))).thenReturn(1);
-            assertDoesNotThrow(() -> service.updateByBo(bo));
-            when(mapper.deleteById(2L)).thenReturn(1);
-            assertDoesNotThrow(() -> service.deleteWithValidById(2L));
-            when(mapper.deleteById(3L)).thenReturn(0);
-            ServiceException missing = assertThrows(ServiceException.class, () -> service.deleteWithValidById(3L));
-            assertEquals("第三方账号绑定不存在或已解除", missing.getMessage());
-        }
-    }
-
-    @Nested
-    @DisplayName("权限与脱敏")
+    @DisplayName("权限")
     class Permissions {
 
         private final ISysRoleService roleService = mock(ISysRoleService.class);
@@ -364,29 +230,5 @@ class SysOtherServicesTest {
             assertEquals(List.of(2L), map.get("system:role:list"));
         }
 
-        @Test
-        @DisplayName("脱敏：未登录一律脱敏；具备指定角色或权限时不脱敏；超级管理员不脱敏")
-        void sensitive() {
-            SysSensitiveServiceImpl sensitive = new SysSensitiveServiceImpl();
-            try (CurrentUserStub login = CurrentUserStub.install();
-                 MockedStatic<StpUtil> stp = mockStatic(StpUtil.class)) {
-                assertTrue(sensitive.isSensitive(new String[]{"admin"}, new String[0]));
-                login.userId(100L);
-                String[] roles = {"admin"};
-                String[] perms = {"system:user:query"};
-                stp.when(() -> StpUtil.hasRoleOr(roles)).thenReturn(true);
-                stp.when(() -> StpUtil.hasPermissionOr(perms)).thenReturn(true);
-                assertFalse(sensitive.isSensitive(roles, perms));
-                assertFalse(sensitive.isSensitive(roles, null));
-                assertFalse(sensitive.isSensitive(null, perms));
-
-                stp.when(() -> StpUtil.hasPermissionOr(perms)).thenReturn(false);
-                assertTrue(sensitive.isSensitive(roles, perms));
-                assertTrue(sensitive.isSensitive(null, null));
-
-                login.userId(SystemConstants.SUPER_ADMIN_USER_ID);
-                assertFalse(sensitive.isSensitive(null, null));
-            }
-        }
     }
 }

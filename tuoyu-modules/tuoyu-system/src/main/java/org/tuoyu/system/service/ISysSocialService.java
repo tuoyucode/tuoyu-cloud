@@ -6,9 +6,9 @@ import org.tuoyu.system.domain.vo.SysSocialVo;
 import java.util.List;
 
 /**
- * 社会化关系Service接口
+ * 第三方账号绑定服务接口
  *
- * @author thiszhc
+ * @author tuoyu
  */
 public interface ISysSocialService {
 
@@ -54,7 +54,7 @@ public interface ISysSocialService {
      * 删除社会化关系信息
      *
      * @param id 要删除的社会化关系的唯一标识符
-     * @throws org.tuoyu.common.core.exception.ServiceException 绑定记录不存在（已解除）
+     * @throws org.tuoyu.common.core.exception.ServiceException 绑定记录不存在或已解除
      */
     void deleteWithValidById(Long id);
 

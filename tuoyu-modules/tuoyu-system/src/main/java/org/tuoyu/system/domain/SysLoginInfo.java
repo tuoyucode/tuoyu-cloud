@@ -9,11 +9,12 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 系统访问记录表 sys_login_info
+ * 登录日志实体。
+ * <p>
+ * 日志表没有创建者等审计字段，不继承实体基类；{@code tenantId} 在插入时由框架按当前租户填写。
  *
- * @author Lion Li
+ * @author tuoyu
  */
-
 @Data
 @TableName("sys_login_info")
 public class SysLoginInfo implements Serializable {
@@ -22,18 +23,18 @@ public class SysLoginInfo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 所属租户：插入时由框架按当前租户填写
+     * 租户编号
      */
     private String tenantId;
 
     /**
-     * ID
+     * 日志主键
      */
-    @TableId(value = "info_id")
+    @TableId("info_id")
     private Long infoId;
 
     /**
-     * 用户账号
+     * 用户账号（用户名、手机号或邮箱）
      */
     private String userName;
 
@@ -48,12 +49,12 @@ public class SysLoginInfo implements Serializable {
     private String deviceType;
 
     /**
-     * 登录状态 0成功 1失败
+     * 登录状态（0 成功 1 失败）
      */
     private String status;
 
     /**
-     * 登录IP地址
+     * 登录 IP 地址
      */
     private String ipaddr;
 
@@ -78,7 +79,7 @@ public class SysLoginInfo implements Serializable {
     private String msg;
 
     /**
-     * 访问时间
+     * 登录时间
      */
     private LocalDateTime loginTime;
 

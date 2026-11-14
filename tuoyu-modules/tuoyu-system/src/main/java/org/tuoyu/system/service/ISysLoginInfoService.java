@@ -8,53 +8,55 @@ import org.tuoyu.system.domain.vo.SysLoginInfoVo;
 import java.util.List;
 
 /**
- * 系统访问日志情况信息 服务层
+ * 登录日志服务接口
  *
- * @author Lion Li
+ * @author tuoyu
  */
 public interface ISysLoginInfoService {
 
     /**
-     * 分页查询登录日志列表
+     * 分页查询登录日志
      *
      * @param loginInfo 查询条件
      * @param pageParam 分页参数
-     * @return 登录日志分页列表
+     * @return 登录日志分页
      */
     PageResult<SysLoginInfoVo> selectPageLoginInfoList(SysLoginInfoBo loginInfo, PageParam pageParam);
 
     /**
-     * 新增系统登录日志
+     * 写入登录日志。登录时间为空时取当前时间；不为空时保留（日志异步写入，事件中的时间是登录发生的时间）
      *
-     * @param bo 访问日志对象
+     * @param loginInfo 登录日志
      */
-    void insertLoginInfo(SysLoginInfoBo bo);
+    void insertLoginInfo(SysLoginInfoBo loginInfo);
 
     /**
-     * 查询系统登录日志集合
+     * 查询登录日志列表（导出用，按日志主键倒序）
      *
-     * @param loginInfo 访问日志对象
-     * @return 登录记录集合
+     * @param loginInfo 查询条件
+     * @return 登录日志列表
      */
     List<SysLoginInfoVo> selectLoginInfoList(SysLoginInfoBo loginInfo);
 
     /**
-     * 统计符合条件的登录记录数量（导出前先统计，查询条件与列表一致）
+     * 统计符合条件的登录日志行数（导出前检查行数用）
      *
-     * @param loginInfo 访问日志对象
+     * @param loginInfo 查询条件
      * @return 行数
      */
     long countLoginInfoList(SysLoginInfoBo loginInfo);
 
     /**
-     * 批量删除系统登录日志
+     * 批量删除登录日志
      *
-     * @param infoIds 需要删除的登录日志ID
+     * @param infoIds 日志主键数组
+     * @throws org.tuoyu.common.core.exception.ServiceException 没有删除任何记录时
      */
     void deleteLoginInfoByIds(Long[] infoIds);
 
     /**
-     * 清空系统登录日志
+     * 清空登录日志（只清当前租户的记录，关闭多租户时清全部）
      */
     void cleanLoginInfo();
+
 }

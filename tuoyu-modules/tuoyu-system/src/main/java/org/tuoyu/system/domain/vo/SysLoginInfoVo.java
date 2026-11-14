@@ -12,12 +12,10 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-
 /**
- * 系统访问记录视图对象 sys_login_info
+ * 登录日志视图（列表、导出）
  *
- * @author Michelle.Chung
- * @date 2023-02-07
+ * @author tuoyu
  */
 @Data
 @ExcelIgnoreUnannotated
@@ -28,7 +26,7 @@ public class SysLoginInfoVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 访问ID
+     * 日志主键
      */
     @ExcelProperty(value = "序号")
     private Long infoId;
@@ -53,14 +51,14 @@ public class SysLoginInfoVo implements Serializable {
     private String deviceType;
 
     /**
-     * 登录状态（0成功 1失败）
+     * 登录状态（0 成功 1 失败）
      */
     @ExcelProperty(value = "登录状态", converter = ExcelDictConvert.class)
     @ExcelDictFormat(dictType = "sys_common_status")
     private String status;
 
     /**
-     * 登录IP地址
+     * 登录 IP 地址
      */
     @ExcelProperty(value = "登录地址")
     private String ipaddr;
@@ -83,7 +81,6 @@ public class SysLoginInfoVo implements Serializable {
     @ExcelProperty(value = "操作系统")
     private String os;
 
-
     /**
      * 提示消息
      */
@@ -91,10 +88,9 @@ public class SysLoginInfoVo implements Serializable {
     private String msg;
 
     /**
-     * 访问时间
+     * 登录时间
      */
     @ExcelProperty(value = "访问时间")
     private LocalDateTime loginTime;
-
 
 }
