@@ -2,10 +2,12 @@ package org.tuoyu.workflow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.hutool.core.lang.tree.Tree;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.tuoyu.common.core.constant.SystemConstants;
 import org.tuoyu.common.core.domain.ApiResult;
 import org.tuoyu.common.core.validate.OnCreate;
 import org.tuoyu.common.core.validate.OnUpdate;
@@ -69,8 +71,9 @@ public class FlwCategoryController {
     }
 
     /**
-     * 新增流程分类
+     * 新增流程分类（平台共享的数据，只允许超级管理员维护）
      */
+    @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("workflow:category:add")
     @OperationLog(module = "流程分类", action = AuditAction.CREATE)
     @PreventResubmit
@@ -81,8 +84,9 @@ public class FlwCategoryController {
     }
 
     /**
-     * 修改流程分类
+     * 修改流程分类（平台共享的数据，只允许超级管理员维护）
      */
+    @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("workflow:category:edit")
     @OperationLog(module = "流程分类", action = AuditAction.UPDATE)
     @PreventResubmit
@@ -93,10 +97,11 @@ public class FlwCategoryController {
     }
 
     /**
-     * 删除流程分类
+     * 删除流程分类（平台共享的数据，只允许超级管理员维护）
      *
      * @param categoryId 主键
      */
+    @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("workflow:category:remove")
     @OperationLog(module = "流程分类", action = AuditAction.DELETE)
     @DeleteMapping("/{categoryId}")

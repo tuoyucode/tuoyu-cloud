@@ -1,123 +1,118 @@
 package org.tuoyu.workflow.handler;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.warm.flow.core.entity.Instance;
 import org.dromara.warm.flow.core.entity.Task;
-import org.tuoyu.workflow.api.event.ProcessDeleteEvent;
-import org.tuoyu.workflow.api.event.ProcessEvent;
-import org.tuoyu.workflow.api.event.ProcessTaskEvent;
-import org.tuoyu.workflow.common.ConditionalOnEnable;
-import org.springframework.context.ApplicationEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.tuoyu.workflow.api.event.ProcessDeleteEvent;
+import org.tuoyu.workflow.api.event.ProcessEvent;
+import org.tuoyu.workflow.api.event.ProcessTaskEvent;
+import org.tuoyu.workflow.common.ConditionalOnEnable;
 
 import java.util.Map;
 
 /**
- * 流程监听服务
- * <p>
- * 流程事件在办理任务的事务提交之后才发布，事务回滚时不发布：这些事件经消息总线投递到其他服务时没有事务，
- * 提交前发出会让对方按回滚掉的结果推进业务，或者读到还没提交的数据。没有事务时立即发布。
- * 提交之后发布失败只记录日志，不影响已经提交的办理结果。
+ * 流程事件组装与发布。业务模块按 {@link ProcessEvent} 等事件的字段推进单据，
+ * 这些事件经消息总线投递到其他服务时没有事务保护，因此当前线程有活动事务时登记事务同步，
+ * 只在提交之后发布：回滚时不发布，避免接收方按回滚掉的结果推进业务。
+ * 提交之后某个事件发布失败只记日志，不影响已提交的办理结果与其他事件
  *
- * @author may
- * @date 2024-06-02
+ * @author tuoyu
  */
-@ConditionalOnEnable
 @Slf4j
+@RequiredArgsConstructor
 @Component
+@ConditionalOnEnable
 public class FlowProcessEventHandler {
 
     private final ApplicationEventPublisher publisher;
 
-    public FlowProcessEventHandler(ApplicationEventPublisher publisher) {
-        this.publisher = publisher;
-    }
-
     /**
-     * 总体流程监听(例如: 草稿，撤销，退回，作废，终止，已完成等)
+     * 发布流程状态事件
      *
      * @param flowCode 流程定义编码
-     * @param instance 实例数据
+     * @param instance 流程实例
      * @param status   流程状态
      * @param params   办理参数
-     * @param submit   当为true时为申请人节点办理
+     * @param submit   是否申请人节点办理（重新提交）
      */
-    public void processHandler(String flowCode, Instance instance, String status, Map<String, Object> params, boolean submit) {
-        log.info("【流程事件发布】流程编码: {}, 业务ID: {}, 流程状态: {}, 节点类型: {}, 节点编码: {}, 节点名称: {}, 是否申请人节点: {}, 参数: {}",
-            flowCode, instance.getBusinessId(), status, instance.getNodeType(), instance.getNodeCode(), instance.getNodeName(), submit, params);
-        ProcessEvent processEvent = new ProcessEvent();
-        processEvent.setFlowCode(flowCode);
-        processEvent.setInstanceId(instance.getId());
-        processEvent.setBusinessId(instance.getBusinessId());
-        processEvent.setNodeType(instance.getNodeType());
-        processEvent.setNodeCode(instance.getNodeCode());
-        processEvent.setNodeName(instance.getNodeName());
-        processEvent.setStatus(status);
-        processEvent.setParams(params);
-        processEvent.setSubmit(submit);
-        publish(processEvent);
+    public void processHandler(String flowCode, Instance instance, String status, Map<String, Object> params,
+                               boolean submit) {
+        ProcessEvent event = new ProcessEvent();
+        event.setFlowCode(flowCode);
+        event.setInstanceId(instance.getId());
+        event.setBusinessId(instance.getBusinessId());
+        event.setNodeType(instance.getNodeType());
+        event.setNodeCode(instance.getNodeCode());
+        event.setNodeName(instance.getNodeName());
+        event.setStatus(status);
+        event.setParams(params);
+        event.setSubmit(submit);
+        publish(event);
+        log.info("发布流程事件：流程编码 {}，实例 {}，状态 {}，申请人提交 {}", flowCode, instance.getId(), status, submit);
     }
 
     /**
-     * 执行创建任务监听
+     * 发布新任务事件
      *
      * @param flowCode 流程定义编码
-     * @param instance 实例数据
-     * @param nextTask 任务
-     * @param params   上一个任务的办理参数
+     * @param instance 流程实例
+     * @param nextTask 新生成的任务
+     * @param params   办理参数
      */
     public void processTaskHandler(String flowCode, Instance instance, Task nextTask, Map<String, Object> params) {
-        log.info("【流程任务事件发布】流程编码: {}, 业务ID: {}, 节点类型: {}, 节点编码: {}, 节点名称: {}, 任务ID: {}",
-            flowCode, instance.getBusinessId(), nextTask.getNodeType(), nextTask.getNodeCode(), nextTask.getNodeName(), nextTask.getId());
-        ProcessTaskEvent processTaskEvent = new ProcessTaskEvent();
-        processTaskEvent.setFlowCode(flowCode);
-        processTaskEvent.setInstanceId(instance.getId());
-        processTaskEvent.setBusinessId(instance.getBusinessId());
-        processTaskEvent.setNodeType(nextTask.getNodeType());
-        processTaskEvent.setNodeCode(nextTask.getNodeCode());
-        processTaskEvent.setNodeName(nextTask.getNodeName());
-        processTaskEvent.setTaskId(nextTask.getId());
-        processTaskEvent.setStatus(instance.getFlowStatus());
-        processTaskEvent.setParams(params);
-        publish(processTaskEvent);
+        ProcessTaskEvent event = new ProcessTaskEvent();
+        event.setFlowCode(flowCode);
+        event.setInstanceId(instance.getId());
+        event.setBusinessId(instance.getBusinessId());
+        event.setNodeType(nextTask.getNodeType());
+        event.setNodeCode(nextTask.getNodeCode());
+        event.setNodeName(nextTask.getNodeName());
+        event.setTaskId(nextTask.getId());
+        event.setStatus(instance.getFlowStatus());
+        event.setParams(params);
+        publish(event);
+        log.info("发布流程任务事件：流程编码 {}，实例 {}，任务 {}，节点 {}", flowCode, instance.getId(), nextTask.getId(),
+            nextTask.getNodeCode());
     }
 
     /**
-     * 删除流程监听
+     * 发布流程删除事件
      *
      * @param flowCode   流程定义编码
-     * @param businessId 业务ID
+     * @param businessId 业务 ID
      */
     public void processDeleteHandler(String flowCode, String businessId) {
-        log.info("【流程删除事件发布】流程编码: {}, 业务ID: {}", flowCode, businessId);
-        ProcessDeleteEvent processDeleteEvent = new ProcessDeleteEvent();
-        processDeleteEvent.setFlowCode(flowCode);
-        processDeleteEvent.setBusinessId(businessId);
-        publish(processDeleteEvent);
+        ProcessDeleteEvent event = new ProcessDeleteEvent();
+        event.setFlowCode(flowCode);
+        event.setBusinessId(businessId);
+        publish(event);
+        log.info("发布流程删除事件：流程编码 {}，业务 ID {}", flowCode, businessId);
     }
 
     /**
-     * 当前有事务时在提交之后发布，否则立即发布
+     * 有活动事务时在提交后发布（保持发布顺序），否则立即发布
      */
-    private void publish(ApplicationEvent event) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()
-            || !TransactionSynchronizationManager.isActualTransactionActive()) {
-            publisher.publishEvent(event);
+    private void publish(Object event) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()
+            && TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        publisher.publishEvent(event);
+                    } catch (RuntimeException e) {
+                        log.error("流程事件在事务提交后发布失败：{}", event, e);
+                    }
+                }
+            });
             return;
         }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    publisher.publishEvent(event);
-                } catch (RuntimeException e) {
-                    log.error("流程事件发布失败（办理结果已提交）: {}", event, e);
-                }
-            }
-        });
+        publisher.publishEvent(event);
     }
 
 }

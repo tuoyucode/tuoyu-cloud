@@ -3,44 +3,38 @@ package org.tuoyu.workflow.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.tuoyu.common.mybatis.core.query.QueryBuilder;
 import org.tuoyu.workflow.domain.FlowCategory;
+import org.tuoyu.workflow.domain.vo.FlowCategoryVo;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
- * 流程分类Mapper接口
+ * 流程分类 Mapper
  *
- * @author may
- * @date 2023-06-27
+ * @author tuoyu
  */
 public interface FlwCategoryMapper extends BaseMapper<FlowCategory> {
 
     /**
-     * 根据父流程分类ID查询其所有子流程分类的列表
+     * 某个分类及其全部下级分类的 ID：按分类查询流程定义时要把子分类一并纳入
      *
-     * @param parentId 父流程分类ID
-     * @return 包含子流程分类的列表
+     * @param parentId 分类 ID
+     * @return 祖级中含 parentId 的全部分类 ID，末尾为 parentId 本身（可修改的列表）
      */
-    default List<FlowCategory> selectListByParentId(Long parentId) {
-        return this.selectList(QueryBuilder.lambda(FlowCategory.class)
-            .select(FlowCategory::getCategoryId)
-            .findInSet(parentId, "ancestors")
-            .build());
+    default List<Long> selectCategoryIdsByParentId(Long parentId) {
+        List<Long> categoryIds = new ArrayList<>(
+            selectList(QueryBuilder.lambda(FlowCategory.class)
+                    .select(FlowCategory::getCategoryId)
+                    .findInSet(parentId, "ancestors")
+                    .build())
+                .stream().map(FlowCategory::getCategoryId).toList());
+        categoryIds.add(parentId);
+        return categoryIds;
     }
 
     /**
-     * 根据父流程分类ID查询包括父ID及其所有子流程分类ID的列表
-     *
-     * @param parentId 父流程分类ID
-     * @return 包含父ID和子流程分类ID的列表
+     * 本接口不再声明其他方法：列表与统计直接使用 {@code selectList} / {@code selectPage}，
+     * 视图转换由服务层完成（{@link FlowCategoryVo}）
      */
-    default List<Long> selectCategoryIdsByParentId(Long parentId) {
-        return Stream.concat(
-            this.selectListByParentId(parentId).stream()
-                .map(FlowCategory::getCategoryId),
-            Stream.of(parentId)
-        ).collect(Collectors.toList());
-    }
 
 }

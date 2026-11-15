@@ -1,24 +1,23 @@
 package org.tuoyu.workflow.liteflow.start;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeBooleanComponent;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
 import org.tuoyu.workflow.domain.context.StartProcessContext;
 
 /**
- * 判断启动流程时是否走已有实例续提交分支。
+ * 启动流程的条件节点：业务 ID 已有流程实例时走续提交分支
  *
- * @author may
+ * @author tuoyu
  */
-@ConditionalOnEnable
 @LiteflowComponent("startExists")
+@ConditionalOnEnable
 public class StartExistsComponent extends NodeBooleanComponent {
 
     @Override
     public boolean processBoolean() {
         StartProcessContext context = getContextBean(StartProcessContext.class);
-        return ObjectUtil.isNotNull(context.getExistingInstance());
+        return context.getExistingInstance() != null;
     }
 
 }

@@ -1,17 +1,12 @@
 package org.tuoyu.workflow.common.enums;
 
-import cn.hutool.core.util.StrUtil;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
-import java.util.Arrays;
-import java.util.Map;
-import java.util.stream.Collectors;
-
 /**
- * 任务状态枚举
+ * 任务状态：历史任务的 {@code flow_status}，取值保存在历史记录中并与字典 {@code wf_task_status} 对应，不能变更
  *
- * @author may
+ * @author tuoyu
  */
 @Getter
 @AllArgsConstructor
@@ -78,36 +73,23 @@ public enum TaskStatusEnum {
     TIMEOUT("timeout", "超时");
 
     /**
-     * 状态
+     * 状态编码，即 {@code flow_status}
      */
     private final String status;
 
     /**
-     * 描述
+     * 状态描述
      */
     private final String desc;
 
-    private static final Map<String, String> STATUS_DESC_MAP = Arrays.stream(values())
-        .collect(Collectors.toConcurrentMap(TaskStatusEnum::getStatus, TaskStatusEnum::getDesc));
-
     /**
-     * 任务业务状态
+     * 状态是否为“通过”或“退回”（办理完成的两种结局，区分大小写）
      *
-     * @param status 状态
-     */
-    public static String findByStatus(String status) {
-        // 从缓存中直接获取描述
-        return STATUS_DESC_MAP.getOrDefault(status, StrUtil.EMPTY);
-    }
-
-    /**
-     * 判断状态是否为通过或退回
-     *
-     * @param status 状态值
-     * @return true 表示是通过或退回状态
+     * @param status 状态编码
+     * @return true 表示通过或退回
      */
     public static boolean isPassOrBack(String status) {
-        return PASS.getStatus().equals(status) || BACK.getStatus().equals(status);
+        return PASS.status.equals(status) || BACK.status.equals(status);
     }
 
 }

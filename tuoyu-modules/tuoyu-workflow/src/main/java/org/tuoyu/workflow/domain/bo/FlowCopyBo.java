@@ -5,11 +5,10 @@ import lombok.Data;
 import java.io.Serial;
 import java.io.Serializable;
 
-
 /**
- * 抄送
+ * 抄送人请求对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowCopyBo implements Serializable {
@@ -18,7 +17,7 @@ public class FlowCopyBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 用户id
+     * 用户 ID
      */
     private Long userId;
 

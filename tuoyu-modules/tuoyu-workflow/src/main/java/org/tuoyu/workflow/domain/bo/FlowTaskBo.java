@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 任务请求对象
+ * 流程任务查询对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowTaskBo implements Serializable {
@@ -21,27 +21,27 @@ public class FlowTaskBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 任务名称
+     * 节点名称
      */
     private String nodeName;
 
     /**
-     * 流程定义名称
+     * 流程名称
      */
     private String flowName;
 
     /**
-     * 流程定义编码
+     * 流程编码
      */
     private String flowCode;
 
     /**
-     * 流程分类id
+     * 分类 ID（字符串）
      */
     private String category;
 
     /**
-     * 流程实例id
+     * 流程实例 ID
      */
     private Long instanceId;
 
@@ -51,17 +51,17 @@ public class FlowTaskBo implements Serializable {
     private String flowStatus;
 
     /**
-     * 权限列表
+     * 办理人存储标识
      */
     private List<String> permissionList;
 
     /**
-     * 申请人Ids
+     * 发起人用户 ID 列表（按发起人筛选）
      */
     private List<Long> createByIds;
 
     /**
-     * 请求参数
+     * 请求参数（区间查询的 beginTime、endTime）
      */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private Map<String, Object> params = new HashMap<>();

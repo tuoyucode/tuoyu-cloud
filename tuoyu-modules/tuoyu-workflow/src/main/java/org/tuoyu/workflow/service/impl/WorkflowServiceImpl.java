@@ -1,188 +1,166 @@
 package org.tuoyu.workflow.service.impl;
 
 import cn.dev33.satoken.exception.NotPermissionException;
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.util.ObjectUtil;
 import lombok.RequiredArgsConstructor;
+import org.dromara.warm.flow.orm.entity.FlowInstance;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.tuoyu.common.core.constant.HttpStatus;
 import org.tuoyu.common.core.exception.ServiceException;
 import org.tuoyu.common.core.utils.StringUtils;
-import org.dromara.warm.flow.orm.entity.FlowInstance;
 import org.tuoyu.workflow.api.domain.RemoteCompleteTask;
+import org.tuoyu.workflow.api.domain.RemoteFlowCopy;
 import org.tuoyu.workflow.api.domain.RemoteStartProcess;
 import org.tuoyu.workflow.api.domain.RemoteStartProcessReturn;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
+import org.tuoyu.workflow.common.constant.FlowConstant;
 import org.tuoyu.workflow.common.enums.MessageTypeEnum;
 import org.tuoyu.workflow.domain.FlowInstanceBizExt;
 import org.tuoyu.workflow.domain.bo.CompleteTaskBo;
+import org.tuoyu.workflow.domain.bo.FlowCopyBo;
 import org.tuoyu.workflow.domain.bo.StartProcessBo;
-import org.tuoyu.workflow.service.IFlwDefinitionService;
 import org.tuoyu.workflow.service.IFlwInstanceService;
 import org.tuoyu.workflow.service.IFlwTaskService;
 import org.tuoyu.workflow.service.WorkflowService;
-import org.springframework.stereotype.Service;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 通用 工作流服务实现
+ * 通用工作流服务：业务模块发起、办理、查询审批流程的入口。
+ * 请求对象是跨模块契约的类型，这里转换为工作流内部的请求对象；
+ * 查看校验把无权限异常转换为带 403 的业务异常（跨服务时框架异常连同错误码传回）
  *
- * @author may
+ * @author tuoyu
  */
-@ConditionalOnEnable
 @RequiredArgsConstructor
 @Service
+@ConditionalOnEnable
 public class WorkflowServiceImpl implements WorkflowService {
 
-    private final IFlwInstanceService flwInstanceService;
-    private final IFlwDefinitionService flwDefinitionService;
-    private final IFlwTaskService flwTaskService;
+    private final IFlwInstanceService instanceService;
 
-    /**
-     * 删除流程实例
-     *
-     * @param businessIds 业务id
-     * @return true 删除了流程实例；false 没有对应的流程实例
-     */
+    private final IFlwTaskService taskService;
+
     @Override
     public boolean deleteInstance(List<String> businessIds) {
-        return flwInstanceService.deleteByBusinessIds(businessIds);
+        return instanceService.deleteByBusinessIds(businessIds);
     }
 
-    /**
-     * 获取当前流程状态
-     *
-     * @param taskId 任务id
-     */
     @Override
     public String getBusinessStatusByTaskId(Long taskId) {
-        FlowInstance flowInstance = flwInstanceService.selectByTaskId(taskId);
-        return ObjectUtil.isNotNull(flowInstance) ? flowInstance.getFlowStatus() : StringUtils.EMPTY;
+        FlowInstance instance = instanceService.selectByTaskId(taskId);
+        return instance == null ? "" : StringUtils.defaultString(instance.getFlowStatus());
     }
 
-    /**
-     * 获取当前流程状态
-     *
-     * @param businessId 业务id
-     */
     @Override
     public String getBusinessStatus(String businessId) {
-        FlowInstance flowInstance = flwInstanceService.selectInstByBusinessId(businessId);
-        return ObjectUtil.isNotNull(flowInstance) ? flowInstance.getFlowStatus() : StringUtils.EMPTY;
+        FlowInstance instance = instanceService.selectInstByBusinessId(businessId);
+        return instance == null ? "" : StringUtils.defaultString(instance.getFlowStatus());
     }
 
-    /**
-     * 设置流程变量
-     *
-     * @param instanceId 流程实例id
-     * @param variables  流程变量
-     */
     @Override
-    public void setVariable(Long instanceId, Map<String, Object> variables) {
-        flwInstanceService.setVariable(instanceId, variables);
+    public void setVariable(Long instanceId, Map<String, Object> variable) {
+        instanceService.setVariable(instanceId, variable);
     }
 
-    /**
-     * 获取流程变量
-     *
-     * @param instanceId 流程实例id
-     */
     @Override
     public Map<String, Object> instanceVariable(Long instanceId) {
-        return flwInstanceService.instanceVariable(instanceId);
+        return instanceService.instanceVariable(instanceId);
     }
 
-    /**
-     * 按照业务id查询流程实例id
-     *
-     * @param businessId 业务id
-     * @return 结果
-     */
     @Override
     public Long getInstanceIdByBusinessId(String businessId) {
-        FlowInstance flowInstance = flwInstanceService.selectInstByBusinessId(businessId);
-        return ObjectUtil.isNotNull(flowInstance) ? flowInstance.getId() : null;
+        FlowInstance instance = instanceService.selectInstByBusinessId(businessId);
+        return instance == null ? null : instance.getId();
     }
 
-    /**
-     * 校验当前用户能否查看业务对应的流程。无权限时改用带错误码的 ServiceException：
-     * 跨服务调用时框架异常连同错误码传回调用方，调用方得到同样的 403
-     *
-     * @param businessId 业务id
-     */
     @Override
     public void checkReadAccess(String businessId) {
-        FlowInstance flowInstance = StringUtils.isBlank(businessId) ? null : flwInstanceService.selectInstByBusinessId(businessId);
-        if (ObjectUtil.isNull(flowInstance)) {
+        if (StringUtils.isBlank(businessId)) {
+            throw new ServiceException("流程实例不存在", HttpStatus.NOT_FOUND);
+        }
+        FlowInstance instance = instanceService.selectInstByBusinessId(businessId);
+        if (instance == null) {
             throw new ServiceException("流程实例不存在", HttpStatus.NOT_FOUND);
         }
         try {
-            flwInstanceService.checkInstanceReadAccess(flowInstance.getId());
+            instanceService.checkInstanceReadAccess(instance.getId());
         } catch (NotPermissionException e) {
             throw new ServiceException("无权查看该流程", HttpStatus.FORBIDDEN);
         }
     }
 
-    /**
-     * 启动流程
-     *
-     * @param startProcess 参数
-     */
     @Override
     public RemoteStartProcessReturn startWorkFlow(RemoteStartProcess startProcess) {
-        return flwTaskService.startWorkFlow(BeanUtil.toBean(startProcess, StartProcessBo.class));
+        return taskService.startWorkFlow(toStartBo(startProcess));
     }
 
-    /**
-     * 办理任务
-     * 系统后台发起审批 无用户信息 需要忽略权限
-     * completeTask.getVariables().put("ignore", true);
-     *
-     * @param completeTask 参数
-     */
     @Override
     public void completeTask(RemoteCompleteTask completeTask) {
-        flwTaskService.completeTask(BeanUtil.toBean(completeTask, CompleteTaskBo.class));
+        CompleteTaskBo bo = new CompleteTaskBo();
+        bo.setTaskId(completeTask.getTaskId());
+        bo.setFileId(completeTask.getFileId());
+        bo.setMessage(completeTask.getMessage());
+        bo.setMessageType(completeTask.getMessageType());
+        bo.setNotice(completeTask.getNotice());
+        bo.setHandler(completeTask.getHandler());
+        bo.setExt(completeTask.getExt());
+        // 变量原样传递：调用方可以设置 ignore 等内部变量（后台办理没有用户信息）
+        bo.setVariables(completeTask.getVariables());
+        bo.setFlowCopyList(toCopyList(completeTask.getFlowCopyList()));
+        taskService.completeTask(bo);
     }
 
-    /**
-     * 办理任务
-     *
-     * @param taskId  任务ID
-     * @param message 办理意见
-     */
     @Override
     public void completeTask(Long taskId, String message) {
-        CompleteTaskBo completeTask = new CompleteTaskBo();
-        completeTask.setTaskId(taskId);
-        completeTask.setMessage(message);
-        // 忽略权限(系统后台发起审批 无用户信息 需要忽略权限)
-        completeTask.getVariables().put("ignore", true);
-        flwTaskService.completeTask(completeTask);
+        CompleteTaskBo bo = new CompleteTaskBo();
+        bo.setTaskId(taskId);
+        bo.setMessage(message);
+        // 后台办理没有用户信息，忽略办理权限校验
+        bo.getVariables().put(FlowConstant.VAR_IGNORE, true);
+        taskService.completeTask(bo);
     }
 
-    /**
-     * 启动流程并办理第一个任务
-     *
-     * @param startProcess 参数
-     */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void startCompleteTask(RemoteStartProcess startProcess) {
-        StartProcessBo processBo = new StartProcessBo();
-        processBo.setBusinessId(startProcess.getBusinessId());
-        processBo.setFlowCode(startProcess.getFlowCode());
-        processBo.setVariables(startProcess.getVariables());
-        processBo.setHandler(startProcess.getHandler());
-        processBo.setBizExt(BeanUtil.toBean(startProcess.getBizExt(), FlowInstanceBizExt.class));
-
-        RemoteStartProcessReturn result = flwTaskService.startWorkFlow(processBo);
-        CompleteTaskBo taskBo = new CompleteTaskBo();
-        taskBo.setTaskId(result.getTaskId());
-        taskBo.setMessageType(Collections.singletonList(MessageTypeEnum.SYSTEM_MESSAGE.getCode()));
-        taskBo.setVariables(startProcess.getVariables());
-        taskBo.setHandler(startProcess.getHandler());
-        flwTaskService.completeTask(taskBo);
+        RemoteStartProcessReturn started = taskService.startWorkFlow(toStartBo(startProcess));
+        CompleteTaskBo bo = new CompleteTaskBo();
+        bo.setTaskId(started.getTaskId());
+        // 申请人节点提交后进入下一节点，按站内信通知下一节点办理人
+        bo.setMessageType(List.of(MessageTypeEnum.SYSTEM_MESSAGE.getCode()));
+        bo.setVariables(startProcess.getVariables());
+        bo.setHandler(startProcess.getHandler());
+        taskService.completeTask(bo);
     }
+
+    private StartProcessBo toStartBo(RemoteStartProcess request) {
+        StartProcessBo bo = new StartProcessBo();
+        bo.setBusinessId(request.getBusinessId());
+        bo.setFlowCode(request.getFlowCode());
+        bo.setHandler(request.getHandler());
+        bo.setVariables(request.getVariables());
+        FlowInstanceBizExt bizExt = new FlowInstanceBizExt();
+        bizExt.setId(request.getBizExt().getId());
+        bizExt.setInstanceId(request.getBizExt().getInstanceId());
+        bizExt.setBusinessId(request.getBizExt().getBusinessId());
+        bizExt.setBusinessCode(request.getBizExt().getBusinessCode());
+        bizExt.setBusinessTitle(request.getBizExt().getBusinessTitle());
+        bo.setBizExt(bizExt);
+        return bo;
+    }
+
+    private List<FlowCopyBo> toCopyList(List<RemoteFlowCopy> flowCopyList) {
+        if (flowCopyList == null) {
+            return null;
+        }
+        return flowCopyList.stream().map(copy -> {
+            FlowCopyBo bo = new FlowCopyBo();
+            bo.setUserId(copy.getUserId());
+            bo.setNickName(copy.getNickName());
+            return bo;
+        }).toList();
+    }
+
 }

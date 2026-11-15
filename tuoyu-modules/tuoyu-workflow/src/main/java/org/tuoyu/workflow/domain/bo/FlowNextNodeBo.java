@@ -9,17 +9,18 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 下一节点信息
+ * 查询下一节点请求对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowNextNodeBo implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
+
     /**
-     * 任务id
+     * 任务 ID
      */
     private Long taskId;
 
@@ -35,4 +36,5 @@ public class FlowNextNodeBo implements Serializable {
         variables.entrySet().removeIf(entry -> Objects.isNull(entry.getValue()));
         return variables;
     }
+
 }

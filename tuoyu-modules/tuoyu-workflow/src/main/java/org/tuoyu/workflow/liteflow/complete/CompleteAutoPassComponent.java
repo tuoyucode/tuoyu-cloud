@@ -1,39 +1,36 @@
 package org.tuoyu.workflow.liteflow.complete;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeComponent;
 import lombok.RequiredArgsConstructor;
-import org.tuoyu.common.core.utils.StreamUtils;
-import org.tuoyu.common.core.utils.StringUtils;
-import org.tuoyu.common.mybatis.core.query.QueryBuilder;
-import org.tuoyu.common.core.context.UserContext;
 import org.dromara.warm.flow.core.FlowEngine;
 import org.dromara.warm.flow.core.dto.FlowParams;
 import org.dromara.warm.flow.core.entity.User;
 import org.dromara.warm.flow.core.service.TaskService;
 import org.dromara.warm.flow.orm.entity.FlowTask;
 import org.dromara.warm.flow.orm.mapper.FlowTaskMapper;
+import org.tuoyu.common.core.context.UserContext;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
+import org.tuoyu.workflow.common.constant.FlowConstant;
 import org.tuoyu.workflow.domain.context.CompleteTaskContext;
 
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-
-import static org.tuoyu.workflow.common.constant.FlowConstant.*;
+import java.util.Objects;
+import java.util.Set;
 
 /**
- * 执行当前处理人的后续自动审批。
- * <p>
- * 仅当流程实例开启自动审批时生效，用于连续跳过同一登录人负责的后续待办任务。
+ * 自动审批：当前用户仍是后续任务的办理人时按引擎自动意见继续办理，直到没有可自动办理的任务。
+ * 每轮重新读取实例的任务（跳转后任务列表已变化），同一任务只办理一次，
+ * 自动审批不继承人工办理时的抄送名单与通知
  *
- * @author may
+ * @author tuoyu
  */
-@ConditionalOnEnable
 @RequiredArgsConstructor
 @LiteflowComponent("completeAutoPass")
+@ConditionalOnEnable
 public class CompleteAutoPassComponent extends NodeComponent {
 
     private final TaskService taskService;
@@ -42,54 +39,53 @@ public class CompleteAutoPassComponent extends NodeComponent {
     @Override
     public void process() {
         CompleteTaskContext context = getContextBean(CompleteTaskContext.class);
-        FlowTask flowTask = context.getFlowTask();
-        autoPass(flowTask.getId(), context.getFlowParams(), flowTask.getInstanceId());
+        String userId = UserContext.userIdString();
+        if (userId == null) {
+            // 后台无用户身份的办理不自动审批
+            return;
+        }
+        Long instanceId = context.getFlowTask().getInstanceId();
+        Set<Long> handled = new HashSet<>();
+        handled.add(context.getFlowTask().getId());
+        while (true) {
+            FlowTask target = nextAutoTask(instanceId, userId, handled);
+            if (target == null) {
+                return;
+            }
+            FlowParams params = context.getFlowParams();
+            params.message("流程引擎自动审批！");
+            params.variable(Map.of(FlowConstant.SUBMIT, false, FlowConstant.FLOW_COPY_LIST, List.of(),
+                FlowConstant.MESSAGE_NOTICE, ""));
+            taskService.skip(target.getId(), params);
+            handled.add(target.getId());
+        }
     }
 
     /**
-     * 递归跳过当前处理人的后续任务。
-     *
-     * @param taskId     本轮已处理任务 id，用于避免重复跳过同一任务
-     * @param flowParams 当前办理参数，会在自动审批时覆盖为自动审批消息和空抄送变量
-     * @param instanceId 流程实例 id
+     * 找出下一个可自动办理的任务：实例当前的任务中，本轮还没有办理过、且当前用户是其办理人的第一个任务
      */
-    private void autoPass(Long taskId, FlowParams flowParams, Long instanceId) {
-        List<FlowTask> flowTaskList = selectByInstId(instanceId);
-        if (CollUtil.isEmpty(flowTaskList)) {
-            return;
+    private FlowTask nextAutoTask(Long instanceId, String userId, Set<Long> handled) {
+        List<FlowTask> tasks = flowTaskMapper.selectList(Wrappers.lambdaQuery(FlowTask.class)
+            .eq(FlowTask::getInstanceId, instanceId));
+        if (tasks == null) {
+            return null;
         }
-        List<User> userList = FlowEngine.userService()
-            .getByAssociateds(StreamUtils.toList(flowTaskList, FlowTask::getId));
-        if (CollUtil.isEmpty(userList)) {
-            return;
-        }
-        for (FlowTask task : flowTaskList) {
-            if (task.getId().equals(taskId)) {
+        for (FlowTask task : tasks) {
+            if (task == null || task.getId() == null || handled.contains(task.getId())) {
                 continue;
             }
-            // 自动审批只处理当前登录人仍是办理人的后续任务，避免替其他候选人或并行分支误审批。
-            List<User> users = StreamUtils.filter(userList,
-                e -> ObjectUtil.equals(task.getId(), e.getAssociated()) && ObjectUtil.equal(e.getProcessedBy(), UserContext.userIdString()));
-            if (CollUtil.isEmpty(users)) {
+            List<User> users = FlowEngine.userService().getByAssociateds(List.of(task.getId()));
+            if (users == null) {
                 continue;
             }
-            // 自动审批不继承人工办理时的抄送和消息通知，避免重复发送业务消息。
-            flowParams
-                .message("流程引擎自动审批！")
-                .variable(Map.of(
-                    SUBMIT, false,
-                    FLOW_COPY_LIST, Collections.emptyList(),
-                    MESSAGE_NOTICE, StringUtils.EMPTY));
-            taskService.skip(task.getId(), flowParams);
-            // 跳过后可能生成新的后续任务，继续扫描直到当前登录人不再有可自动办理任务。
-            autoPass(task.getId(), flowParams, instanceId);
+            boolean mine = users.stream()
+                .filter(Objects::nonNull)
+                .anyMatch(user -> userId.equals(user.getProcessedBy()));
+            if (mine) {
+                return task;
+            }
         }
-    }
-
-    private List<FlowTask> selectByInstId(Long instanceId) {
-        return flowTaskMapper.selectList(QueryBuilder.lambda(FlowTask.class)
-            .eq(FlowTask::getInstanceId, instanceId)
-            .build());
+        return null;
     }
 
 }

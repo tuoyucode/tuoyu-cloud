@@ -4,14 +4,11 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
- * 任务操作类型枚举
+ * 任务运行时操作：委派、转办、加签、减签
  *
- * @author may
+ * @author tuoyu
  */
 @Getter
 @AllArgsConstructor
@@ -37,17 +34,24 @@ public enum TaskOperationEnum {
      */
     REDUCTION_SIGNATURE("reductionSignature", "减签");
 
+    /**
+     * 操作编码，接口传入
+     */
     private final String code;
-    private final String desc;
-
-    private static final Map<String, TaskOperationEnum> CODE_MAP = Arrays.stream(values())
-        .collect(Collectors.toConcurrentMap(TaskOperationEnum::getCode, Function.identity()));
 
     /**
-     * 根据 code 获取枚举
+     * 操作描述
+     */
+    private final String desc;
+
+    /**
+     * 按编码查找操作
+     *
+     * @param code 操作编码
+     * @return 对应的操作，没有时为 null
      */
     public static TaskOperationEnum getByCode(String code) {
-        return CODE_MAP.get(code);
+        return Arrays.stream(values()).filter(operation -> operation.getCode().equals(code)).findFirst().orElse(null);
     }
 
 }

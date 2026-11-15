@@ -8,101 +8,96 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 通用 工作流服务
+ * 通用工作流服务：业务模块（跨服务经 {@code RemoteWorkflowService}，单体中本地调用）发起、办理、查询审批流程。
+ * 方法与 {@link org.tuoyu.workflow.api.RemoteWorkflowService} 一一对应
  *
- * @author may
+ * @author tuoyu
  */
 public interface WorkflowService {
 
     /**
-     * 运行中的实例 删除流程实例，删除历史记录，删除业务与流程关联信息
-     * <p>
-     * 业务数据删除时调用，业务数据不一定发起过流程，所以没有对应的流程实例不算失败，返回 false；
-     * 删除过程中出错抛出异常
+     * 删除业务数据对应的流程实例；业务没有对应的流程实例不算失败
      *
-     * @param businessIds 业务id
-     * @return true 删除了流程实例；false 没有对应的流程实例
+     * @param businessIds 业务 ID
+     * @return 是否删除了流程实例
      */
     boolean deleteInstance(List<String> businessIds);
 
     /**
-     * 获取当前流程状态
+     * 按任务 ID 查询单据的流程状态
      *
-     * @param taskId 任务id
-     * @return 状态
+     * @param taskId 任务 ID
+     * @return 流程状态；任务或其实例不存在时为空字符串
      */
     String getBusinessStatusByTaskId(Long taskId);
 
     /**
-     * 获取当前流程状态
+     * 按业务 ID 查询单据的流程状态
      *
-     * @param businessId 业务id
-     * @return 状态
+     * @param businessId 业务 ID
+     * @return 流程状态；没有对应的流程实例时为空字符串
      */
     String getBusinessStatus(String businessId);
 
     /**
-     * 设置流程变量
+     * 设置流程实例的变量：合并到实例已有变量后保存
      *
-     * @param instanceId 流程实例id
+     * @param instanceId 流程实例 ID
      * @param variable   流程变量
      */
     void setVariable(Long instanceId, Map<String, Object> variable);
 
     /**
-     * 获取流程变量
+     * 读取流程实例的变量
      *
-     * @param instanceId 流程实例id
+     * @param instanceId 流程实例 ID
+     * @return {@code variableList}（键值列表）与 {@code variable}（变量 JSON 原文）
      */
     Map<String, Object> instanceVariable(Long instanceId);
 
     /**
-     * 按照业务id查询流程实例id
+     * 按业务 ID 查询流程实例 ID
      *
-     * @param businessId 业务id
-     * @return 结果
+     * @param businessId 业务 ID
+     * @return 流程实例 ID；没有对应的流程实例时为 null
      */
     Long getInstanceIdByBusinessId(String businessId);
 
     /**
-     * 校验当前用户能否查看业务对应的流程，规则与审批记录、流程图相同：发起人、办理过或正在办理的人、
-     * 抄送人，以及有流程实例或任务管理权限的人可以查看。业务模块据此向流程参与人开放审批中的业务详情，
-     * 不要求对方有业务模块的查询权限。
+     * 校验当前用户能否查看该流程：没有对应的流程实例时抛 404、无权查看时抛 403 的业务异常
      *
-     * @param businessId 业务id
-     * @throws org.tuoyu.common.core.exception.ServiceException 没有对应的流程实例（错误码 404）或无权查看（错误码 403）
+     * @param businessId 业务 ID
      */
     void checkReadAccess(String businessId);
 
     /**
      * 启动流程
      *
-     * @param startProcess 参数
-     * @return 结果
+     * @param startProcess 启动参数
+     * @return 流程实例 ID 与申请人任务 ID
      */
     RemoteStartProcessReturn startWorkFlow(RemoteStartProcess startProcess);
 
     /**
-     * 办理任务
-     * 系统后台发起审批 无用户信息 需要忽略权限
-     * completeTask.getVariables().put("ignore", true);
+     * 办理任务：变量原样传递，调用方可以设置 ignore 等内部变量（后台办理没有用户信息）
      *
-     * @param completeTask 参数
+     * @param completeTask 办理参数
      */
     void completeTask(RemoteCompleteTask completeTask);
 
     /**
-     * 办理任务
+     * 办理任务（后台办理）：忽略办理权限校验
      *
-     * @param taskId  任务ID
+     * @param taskId  任务 ID
      * @param message 办理意见
      */
     void completeTask(Long taskId, String message);
 
     /**
-     * 启动流程并办理第一个任务
+     * 启动流程并办理申请人任务：启动与办理在同一个事务中，办理失败时启动一起回滚
      *
-     * @param startProcess 参数
+     * @param startProcess 启动参数
      */
     void startCompleteTask(RemoteStartProcess startProcess);
+
 }

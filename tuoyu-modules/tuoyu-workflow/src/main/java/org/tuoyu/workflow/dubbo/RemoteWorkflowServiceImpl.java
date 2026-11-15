@@ -12,13 +12,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * RemoteWorkflowServiceImpl
+ * 通用工作流服务的跨模块提供方：微服务方式下由框架统一导出为 Dubbo 服务，
+ * 单体方式下业务模块注入本地调用代理，方法都原样转交 {@link WorkflowService}。
+ * 不加装配开关：跨模块契约在本模块中必须有唯一的实现，单体组装检查按组件扫描核对实现唯一
  *
- * @Author ZETA
- * @Date 2024/6/3
+ * @author tuoyu
  */
-@Service
 @RequiredArgsConstructor
+@Service
 public class RemoteWorkflowServiceImpl implements RemoteWorkflowService {
 
     private final WorkflowService workflowService;
@@ -68,23 +69,11 @@ public class RemoteWorkflowServiceImpl implements RemoteWorkflowService {
         workflowService.completeTask(completeTask);
     }
 
-
-    /**
-     * 办理任务
-     *
-     * @param taskId  任务ID
-     * @param message 办理意见
-     */
     @Override
     public void completeTask(Long taskId, String message) {
         workflowService.completeTask(taskId, message);
     }
 
-    /**
-     * 启动流程并办理第一个任务
-     *
-     * @param startProcess 参数
-     */
     @Override
     public void startCompleteTask(RemoteStartProcess startProcess) {
         workflowService.startCompleteTask(startProcess);

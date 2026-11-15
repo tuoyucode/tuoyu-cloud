@@ -6,57 +6,50 @@ import org.tuoyu.system.api.domain.vo.RemoteUserVo;
 import java.util.List;
 
 /**
- * 通用 工作流服务
+ * 流程消息与流程公共查询 服务层
  *
- * @author LionLi
+ * @author tuoyu
  */
 public interface IFlwCommonService {
 
     /**
-     * 发送消息
+     * 通知流程实例的当前办理人（有新任务待处理）
      *
-     * @param flowName    流程定义名称
+     * @param flowName    流程名称
+     * @param instId      流程实例 ID
      * @param messageType 消息类型
-     * @param message     消息内容，为空则发送默认配置的消息内容
+     * @param message     通知内容，为空白时使用默认内容
      */
     void sendMessage(String flowName, Long instId, List<String> messageType, String message);
 
     /**
-     * 发送消息
+     * 按消息类型发送通知；当前线程有活动事务时在提交之后发送，回滚时不发送。
+     * 消息只是通知，远程服务失败时降级记录，不影响调用方
      *
-     * @param messageType 消息类型
-     * @param message     消息内容
-     * @param subject     邮件标题
-     * @param userList    接收用户
-     */
-    void sendMessage(List<String> messageType, String message, String subject, List<RemoteUserVo> userList);
-
-    /**
-     * 发送带跳转路径的消息
-     *
-     * @param messageType 消息类型
-     * @param message     消息内容
-     * @param subject     邮件标题
-     * @param userList    接收用户
-     * @param path        前端跳转路径
+     * @param messageType 消息类型（站内信、邮箱、短信）
+     * @param message     通知内容
+     * @param subject     通知标题
+     * @param userList    接收人
+     * @param path        跳转页面路径，可以为 null
      */
     void sendMessage(List<String> messageType, String message, String subject, List<RemoteUserVo> userList, String path);
 
     /**
-     * 发送流程结果消息
+     * 通知流程发起人办理结果
      *
      * @param flowName    流程名称
-     * @param status      流程状态
+     * @param status      办理结果状态
      * @param messageType 消息类型
-     * @param userList    接收用户
+     * @param userList    发起人
      */
     void sendResultMessage(String flowName, BusinessStatusEnum status, List<String> messageType, List<RemoteUserVo> userList);
 
     /**
-     * 申请人节点编码
+     * 查询流程定义的申请人节点编码
      *
-     * @param definitionId 流程定义id
+     * @param definitionId 流程定义 ID
      * @return 申请人节点编码
+     * @throws org.tuoyu.common.core.exception.ServiceException 流程定义缺少申请人节点时
      */
     String applyNodeCode(Long definitionId);
 

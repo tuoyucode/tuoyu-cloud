@@ -9,9 +9,9 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
- * 流程定义视图
+ * 流程定义视图对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowDefinitionVo implements Serializable {
@@ -19,6 +19,9 @@ public class FlowDefinitionVo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /**
+     * 流程定义 ID
+     */
     private Long id;
 
     /**
@@ -32,27 +35,27 @@ public class FlowDefinitionVo implements Serializable {
     private LocalDateTime updateTime;
 
     /**
-     * 删除标记
+     * 删除标志
      */
     private String delFlag;
 
     /**
-     * 流程定义编码
+     * 流程编码
      */
     private String flowCode;
 
     /**
-     * 流程定义名称
+     * 流程名称
      */
     private String flowName;
 
     /**
-     * 流程分类id
+     * 流程类别 ID（字符串）
      */
     private String category;
 
     /**
-     * 流程分类名称
+     * 流程类别名称
      */
     @Translation(type = FlowConstant.CATEGORY_ID_TO_NAME, mapper = "category")
     private String categoryName;
@@ -93,7 +96,8 @@ public class FlowDefinitionVo implements Serializable {
     private String listenerPath;
 
     /**
-     * 扩展字段，预留给业务系统使用
+     * 扩展属性
      */
     private String ext;
+
 }

@@ -1,24 +1,24 @@
 package org.tuoyu.workflow.liteflow.operation;
 
-import cn.hutool.core.collection.CollUtil;
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeBooleanComponent;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
 import org.tuoyu.workflow.domain.context.TaskOperationContext;
 
 /**
- * 判断任务操作后是否进入消息通知分支。
+ * 任务操作的条件节点：操作生效且选择了消息类型时通知相关用户
  *
- * @author may
+ * @author tuoyu
  */
-@ConditionalOnEnable
 @LiteflowComponent("taskOpNeedNotify")
+@ConditionalOnEnable
 public class TaskOpNeedNotifyComponent extends NodeBooleanComponent {
 
     @Override
     public boolean processBoolean() {
         TaskOperationContext context = getContextBean(TaskOperationContext.class);
-        return context.isResult() && CollUtil.isNotEmpty(context.getTaskOperationBo().getMessageType());
+        return context.isResult() && context.getTaskOperationBo().getMessageType() != null
+            && !context.getTaskOperationBo().getMessageType().isEmpty();
     }
 
 }

@@ -9,9 +9,9 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 流程变量参数
+ * 催办任务请求对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowUrgeTaskBo implements Serializable {
@@ -20,7 +20,7 @@ public class FlowUrgeTaskBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 任务id
+     * 任务 ID 列表
      */
     @NotEmpty(message = "任务id为空")
     private List<Long> taskIdList;
@@ -35,4 +35,5 @@ public class FlowUrgeTaskBo implements Serializable {
      */
     @NotNull(message = "催办内容为空")
     private String message;
+
 }

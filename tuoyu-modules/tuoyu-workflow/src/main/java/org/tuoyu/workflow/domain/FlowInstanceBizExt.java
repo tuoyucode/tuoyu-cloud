@@ -8,34 +8,34 @@ import lombok.EqualsAndHashCode;
 import org.tuoyu.common.mybatis.core.domain.BaseEntity;
 
 import java.io.Serial;
+import java.io.Serializable;
 
 /**
- * 流程实例业务扩展对象 flow_instance_biz_ext
+ * 流程实例的业务扩展信息对象 flow_instance_biz_ext：业务单据的编码与标题，各业务页面的列表直接展示
  *
- * @author may
- * @date 2025-08-05
+ * @author tuoyu
  */
 @Data
-@EqualsAndHashCode(callSuper = true)
 @TableName("flow_instance_biz_ext")
-public class FlowInstanceBizExt extends BaseEntity {
+@EqualsAndHashCode(callSuper = true)
+public class FlowInstanceBizExt extends BaseEntity implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
 
     /**
-     * 主键
+     * 主键 ID
      */
-    @TableId(value = "id")
+    @TableId("id")
     private Long id;
 
     /**
-     * 流程实例ID
+     * 流程实例 ID
      */
     private Long instanceId;
 
     /**
-     * 业务ID
+     * 业务 ID
      */
     private String businessId;
 
@@ -50,10 +50,9 @@ public class FlowInstanceBizExt extends BaseEntity {
     private String businessTitle;
 
     /**
-     * 删除标志（0代表存在 1代表删除）
+     * 删除标志（0存在 1删除）
      */
     @TableLogic
     private String delFlag;
-
 
 }

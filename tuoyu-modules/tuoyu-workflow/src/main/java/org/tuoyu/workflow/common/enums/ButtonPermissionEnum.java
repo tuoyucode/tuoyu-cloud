@@ -4,9 +4,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 /**
- * 按钮权限枚举
+ * 流程节点的按钮权限：控制办理页面显示哪些操作按钮，取值保存在流程定义中，不能变更
  *
- * @author AprilWind
+ * @author tuoyu
  */
 @Getter
 @AllArgsConstructor
@@ -52,8 +52,19 @@ public enum ButtonPermissionEnum implements NodeExtEnum {
      */
     TERMINATION("是否能终止", "termination", true);
 
+    /**
+     * 选项名称
+     */
     private final String label;
+
+    /**
+     * 按钮值，保存在流程定义中
+     */
     private final String value;
+
+    /**
+     * 设计器中是否默认勾选
+     */
     private final boolean selected;
 
 }

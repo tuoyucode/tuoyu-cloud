@@ -1,9 +1,11 @@
 package org.tuoyu.workflow.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckRole;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.tuoyu.common.core.constant.SystemConstants;
 import org.tuoyu.common.core.domain.PageResult;
 import org.tuoyu.common.core.domain.ApiResult;
 import org.tuoyu.common.core.validate.OnCreate;
@@ -57,8 +59,9 @@ public class FlwSpelController {
     }
 
     /**
-     * 新增流程spel表达式定义
+     * 新增流程spel表达式定义（平台共享的数据，只允许超级管理员维护）
      */
+    @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("workflow:spel:add")
     @OperationLog(module = "流程spel表达式定义", action = AuditAction.CREATE)
     @PreventResubmit
@@ -69,8 +72,9 @@ public class FlwSpelController {
     }
 
     /**
-     * 修改流程spel表达式定义
+     * 修改流程spel表达式定义（平台共享的数据，只允许超级管理员维护）
      */
+    @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("workflow:spel:edit")
     @OperationLog(module = "流程spel表达式定义", action = AuditAction.UPDATE)
     @PreventResubmit
@@ -81,10 +85,11 @@ public class FlwSpelController {
     }
 
     /**
-     * 删除流程spel表达式定义
+     * 删除流程spel表达式定义（平台共享的数据，只允许超级管理员维护）
      *
      * @param ids 主键串
      */
+    @SaCheckRole(SystemConstants.SUPER_ADMIN_ROLE_KEY)
     @SaCheckPermission("workflow:spel:remove")
     @OperationLog(module = "流程spel表达式定义", action = AuditAction.DELETE)
     @DeleteMapping("/{ids}")

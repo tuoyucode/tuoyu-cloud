@@ -7,9 +7,9 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 流程实例请求对象
+ * 流程实例查询对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowInstanceBo implements Serializable {
@@ -18,37 +18,37 @@ public class FlowInstanceBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 流程定义名称
+     * 流程名称
      */
     private String flowName;
 
     /**
-     * 流程定义编码
+     * 流程编码
      */
     private String flowCode;
 
     /**
-     * 任务发起人
+     * 发起人用户 ID
      */
     private String startUserId;
 
     /**
-     * 业务id
+     * 业务 ID
      */
     private String businessId;
 
     /**
-     * 流程分类id
+     * 分类 ID（字符串）
      */
     private String category;
 
     /**
-     * 任务名称
+     * 节点名称
      */
     private String nodeName;
 
     /**
-     * 申请人Ids
+     * 发起人用户 ID 列表（按发起人筛选）
      */
     private List<String> createByIds;
 

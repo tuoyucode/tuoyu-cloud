@@ -1,10 +1,10 @@
 package org.tuoyu.workflow.domain.vo;
 
 import lombok.Data;
+import org.dromara.warm.flow.core.enums.CooperateType;
 import org.tuoyu.common.core.utils.DateUtils;
 import org.tuoyu.common.translation.annotation.Translation;
 import org.tuoyu.common.translation.constant.TransConstant;
-import org.dromara.warm.flow.core.enums.CooperateType;
 import org.tuoyu.workflow.common.constant.FlowConstant;
 
 import java.io.Serial;
@@ -13,9 +13,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 历史任务视图
+ * 历史任务（已办）视图对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowHisTaskVo implements Serializable {
@@ -23,6 +23,9 @@ public class FlowHisTaskVo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /**
+     * 历史任务 ID
+     */
     private Long id;
 
     /**
@@ -36,42 +39,42 @@ public class FlowHisTaskVo implements Serializable {
     private LocalDateTime updateTime;
 
     /**
-     * 删除标记
+     * 删除标志
      */
     private String delFlag;
 
     /**
-     * 对应flow_definition表的id
+     * 对应 flow_definition 的 id
      */
     private Long definitionId;
 
     /**
-     * 流程定义名称
+     * 流程名称
      */
     private String flowName;
 
     /**
-     * 流程实例表id
+     * 对应 flow_instance 的 id
      */
     private Long instanceId;
 
     /**
-     * 任务表id
+     * 任务 ID（协办产生的历史记录沿用原任务 ID）
      */
     private Long taskId;
 
     /**
-     * 协作方式(1审批 2转办 3委派 4会签 5票签 6加签 7减签)
+     * 协作方式（1无 2转办 3委派 4会签 5票签 6加签 7减签）
      */
     private Integer cooperateType;
 
     /**
-     * 协作方式(1审批 2转办 3委派 4会签 5票签 6加签 7减签)
+     * 协作方式名称
      */
     private String cooperateTypeName;
 
     /**
-     * 业务id
+     * 业务 ID
      */
     private String businessId;
 
@@ -86,7 +89,7 @@ public class FlowHisTaskVo implements Serializable {
     private String nodeName;
 
     /**
-     * 开始节点类型（0开始节点 1中间节点 2结束节点 3互斥网关 4并行网关）
+     * 节点类型
      */
     private Integer nodeType;
 
@@ -96,33 +99,33 @@ public class FlowHisTaskVo implements Serializable {
     private String targetNodeCode;
 
     /**
-     * 结束节点名称
+     * 目标节点名称
      */
     private String targetNodeName;
 
     /**
-     * 审批者
+     * 办理人用户 ID
      */
     private String approver;
 
     /**
-     * 审批者
+     * 办理人昵称
      */
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "approver")
     private String approverName;
 
     /**
-     * 协作人(只有转办、会签、票签、委派)
+     * 协办人用户 ID
      */
     private String collaborator;
 
     /**
-     * 权限标识 permissionFlag的list形式
+     * 办理人存储标识
      */
     private List<String> permissionList;
 
     /**
-     * 跳转类型（PASS通过 REJECT退回 NONE无动作）
+     * 跳转类型（PASS审批通过 REJECT退回）
      */
     private String skipType;
 
@@ -137,7 +140,7 @@ public class FlowHisTaskVo implements Serializable {
     private String flowTaskStatus;
 
     /**
-     * 流程状态
+     * 任务状态名称
      */
     private String flowStatusName;
 
@@ -147,28 +150,28 @@ public class FlowHisTaskVo implements Serializable {
     private String message;
 
     /**
-     * 业务详情 存业务类的json
+     * 扩展属性
      */
     private String ext;
 
     /**
-     * 创建者
+     * 创建者（办理人）用户 ID
      */
     private String createBy;
 
     /**
-     * 申请人
+     * 创建者昵称
      */
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "createBy")
     private String createByName;
 
     /**
-     * 流程分类id
+     * 流程类别 ID（字符串）
      */
     private String category;
 
     /**
-     * 流程分类名称
+     * 流程类别名称
      */
     @Translation(type = FlowConstant.CATEGORY_ID_TO_NAME, mapper = "category")
     private String categoryName;
@@ -184,21 +187,20 @@ public class FlowHisTaskVo implements Serializable {
     private String formPath;
 
     /**
-     * 流程定义编码
+     * 流程编码
      */
     private String flowCode;
 
     /**
-     * 流程版本号
+     * 流程版本
      */
     private String version;
 
     /**
-     * 运行时长
+     * 运行时长（办理耗时）
      */
     private String runDuration;
 
-    //业务扩展信息开始
     /**
      * 业务编码
      */
@@ -208,44 +210,29 @@ public class FlowHisTaskVo implements Serializable {
      * 业务标题
      */
     private String businessTitle;
-    //业务扩展信息结束
 
-    /**
-     * 设置创建时间并计算任务运行时长
-     *
-     * @param createTime 创建时间
-     */
     public void setCreateTime(LocalDateTime createTime) {
         this.createTime = createTime;
-        updateRunDuration();
+        refreshRunDuration();
     }
 
-    /**
-     * 设置更新时间并计算任务运行时长
-     *
-     * @param updateTime 更新时间
-     */
     public void setUpdateTime(LocalDateTime updateTime) {
         this.updateTime = updateTime;
-        updateRunDuration();
+        refreshRunDuration();
     }
 
-    /**
-     * 更新运行时长
-     */
-    private void updateRunDuration() {
-        // 如果创建时间和更新时间均不为空，计算它们之间的时长
-        if (this.updateTime != null && this.createTime != null) {
-            this.runDuration = DateUtils.formatBetweenBySecond(this.updateTime, this.createTime);
-        }
-    }
-
-    /**
-     * 设置协作方式，并通过协作方式获取名称
-     */
     public void setCooperateType(Integer cooperateType) {
         this.cooperateType = cooperateType;
         this.cooperateTypeName = CooperateType.getValueByKey(cooperateType);
+    }
+
+    /**
+     * 创建、更新时间都有时计算运行时长
+     */
+    private void refreshRunDuration() {
+        if (createTime != null && updateTime != null) {
+            runDuration = DateUtils.formatBetweenBySecond(updateTime, createTime);
+        }
     }
 
 }

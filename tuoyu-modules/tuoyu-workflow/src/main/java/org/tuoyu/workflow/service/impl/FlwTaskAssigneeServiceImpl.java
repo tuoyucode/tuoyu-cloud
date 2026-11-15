@@ -1,40 +1,48 @@
 package org.tuoyu.workflow.service.impl;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
-import cn.hutool.core.lang.Pair;
-import cn.hutool.core.map.MapUtil;
-import cn.hutool.core.util.StrUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.tuoyu.common.core.utils.DateUtils;
-import org.tuoyu.common.core.utils.StreamUtils;
-import org.tuoyu.common.core.utils.StringUtils;
-import org.tuoyu.system.api.*;
-import org.tuoyu.system.api.domain.bo.RemoteTaskAssigneeBo;
-import org.tuoyu.system.api.domain.vo.RemoteDeptVo;
-import org.tuoyu.system.api.domain.vo.RemoteTaskAssigneeVo;
-import org.tuoyu.system.api.domain.vo.RemoteUserVo;
 import org.dromara.warm.flow.ui.dto.HandlerFunDto;
 import org.dromara.warm.flow.ui.dto.HandlerQuery;
 import org.dromara.warm.flow.ui.dto.TreeFunDto;
 import org.dromara.warm.flow.ui.service.HandlerSelectService;
 import org.dromara.warm.flow.ui.vo.HandlerFeedBackVo;
 import org.dromara.warm.flow.ui.vo.HandlerSelectVo;
+import org.springframework.stereotype.Service;
+import org.tuoyu.common.core.exception.ServiceException;
+import org.tuoyu.common.core.utils.DateUtils;
+import org.tuoyu.common.core.utils.StringUtils;
+import org.tuoyu.system.api.RemoteDeptService;
+import org.tuoyu.system.api.RemotePostService;
+import org.tuoyu.system.api.RemoteRoleService;
+import org.tuoyu.system.api.RemoteTaskAssigneeService;
+import org.tuoyu.system.api.RemoteUserService;
+import org.tuoyu.system.api.domain.bo.RemoteTaskAssigneeBo;
+import org.tuoyu.system.api.domain.vo.RemoteDeptVo;
+import org.tuoyu.system.api.domain.vo.RemoteTaskAssigneeVo;
+import org.tuoyu.system.api.domain.vo.RemoteUserVo;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
 import org.tuoyu.workflow.common.enums.TaskAssigneeEnum;
 import org.tuoyu.workflow.service.IFlwSpelService;
 import org.tuoyu.workflow.service.IFlwTaskAssigneeService;
-import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 流程设计器-获取办理人权限设置列表
+ * 流程办理人 服务层实现：设计器选择办理人（用户、角色、部门、岗位、表达式）与存储标识的解析。
+ * 存储标识的规则：用户为 ID 本身，角色、部门、岗位为 {@code 前缀:ID}，表达式（$ 或 # 开头）为整串
  *
- * @author AprilWind
+ * @author tuoyu
  */
 @ConditionalOnEnable
 @Slf4j
@@ -42,20 +50,15 @@ import java.util.stream.Collectors;
 @Service
 public class FlwTaskAssigneeServiceImpl implements IFlwTaskAssigneeService, HandlerSelectService {
 
-    private static final String DEFAULT_GROUP_NAME = "默认分组";
-
     private final RemoteTaskAssigneeService remoteTaskAssigneeService;
     private final RemoteUserService remoteUserService;
     private final RemoteDeptService remoteDeptService;
     private final RemoteRoleService remoteRoleService;
     private final RemotePostService remotePostService;
-
     private final IFlwSpelService spelService;
 
     /**
-     * 获取办理人权限设置列表tabs页签
-     *
-     * @return tabs页签
+     * 设计器的办理人类型页签
      */
     @Override
     public List<String> getHandlerType() {
@@ -63,244 +66,191 @@ public class FlwTaskAssigneeServiceImpl implements IFlwTaskAssigneeService, Hand
     }
 
     /**
-     * 获取办理列表, 同时构建左侧部门树状结构
-     *
-     * @param query 查询条件
-     * @return HandlerSelectVo
+     * 设计器选择办理人：按类型分页查询；用户、部门、岗位同时提供左侧的部门树
      */
     @Override
     public HandlerSelectVo getHandlerSelect(HandlerQuery query) {
-        // 获取任务办理类型
         TaskAssigneeEnum type = TaskAssigneeEnum.fromDesc(query.getHandlerType());
-        // 转换查询条件为 RemoteTaskAssigneeBo
-        RemoteTaskAssigneeBo taskQuery = BeanUtil.toBean(query, RemoteTaskAssigneeBo.class);
-        // 设计器传来的页码参数名是 pageNum
-        taskQuery.setPage(query.getPageNum());
-
-        // 统一查询并构建业务数据
-        RemoteTaskAssigneeVo dto = fetchTaskAssigneeData(type, taskQuery);
-        List<RemoteDeptVo> depts = fetchDeptData(type);
-
-        return getHandlerSelectVo(buildHandlerData(dto, type), buildDeptTree(depts));
+        RemoteTaskAssigneeBo bo = new RemoteTaskAssigneeBo();
+        bo.setHandlerCode(query.getHandlerCode());
+        bo.setHandlerName(query.getHandlerName());
+        bo.setGroupId(query.getGroupId());
+        bo.setBeginTime(query.getBeginTime());
+        bo.setEndTime(query.getEndTime());
+        bo.setPage(query.getPageNum());
+        bo.setPageSize(query.getPageSize());
+        RemoteTaskAssigneeVo page = switch (type) {
+            case USER -> remoteTaskAssigneeService.selectUsersByTaskAssigneeList(bo);
+            case ROLE -> remoteTaskAssigneeService.selectRolesByTaskAssigneeList(bo);
+            case DEPT -> remoteTaskAssigneeService.selectDeptsByTaskAssigneeList(bo);
+            case POST -> remoteTaskAssigneeService.selectPostsByTaskAssigneeList(bo);
+            case SPEL -> spelService.selectSpelByTaskAssigneeList(bo);
+        };
+        HandlerFunDto<RemoteTaskAssigneeVo.TaskHandler> handlerFunDto =
+            new HandlerFunDto<>(page.getList(), page.getTotal());
+        handlerFunDto.setStorageId(handler -> type.getCode() + handler.getStorageId());
+        handlerFunDto.setHandlerCode(handler -> displayText(handler.getHandlerCode()));
+        handlerFunDto.setHandlerName(handler -> displayText(handler.getHandlerName()));
+        handlerFunDto.setGroupName(handler -> groupDisplayName(type, handler.getGroupName()));
+        handlerFunDto.setCreateTime(handler -> DateUtils.formatLocalDateTime(handler.getCreateTime()));
+        if (type.needsDeptService()) {
+            TreeFunDto<RemoteDeptVo> treeFunDto = new TreeFunDto<>(remoteDeptService.selectDeptsByList());
+            treeFunDto.setId(dept -> Convert.toStr(dept.getDeptId()));
+            treeFunDto.setName(RemoteDeptVo::getDeptName);
+            treeFunDto.setParentId(dept -> Convert.toStr(dept.getParentId()));
+            return getHandlerSelectVo(handlerFunDto, treeFunDto);
+        }
+        return getHandlerSelectVo(handlerFunDto);
     }
 
     /**
-     * 办理人权限名称回显
-     *
-     * @param storageIds 入库主键集合
-     * @return 结果
+     * 办理人名称回显：按类型分组各查一次名称，按传入顺序返回
      */
     @Override
     public List<HandlerFeedBackVo> handlerFeedback(List<String> storageIds) {
-        if (CollUtil.isEmpty(storageIds)) {
-            return Collections.emptyList();
+        if (storageIds == null || storageIds.isEmpty()) {
+            return List.of();
         }
-        // 解析并归类 ID，同时记录原始顺序和对应解析结果
-        Map<TaskAssigneeEnum, List<String>> typeIdMap = new EnumMap<>(TaskAssigneeEnum.class);
-        Map<String, Pair<TaskAssigneeEnum, String>> parsedMap = new LinkedHashMap<>();
+        Map<String, AssigneeRef> refs = new LinkedHashMap<>();
         for (String storageId : storageIds) {
-            Pair<TaskAssigneeEnum, String> parsed = this.parseStorageId(storageId);
-            parsedMap.put(storageId, parsed);
-            if (parsed != null) {
-                typeIdMap.computeIfAbsent(parsed.getKey(), k -> new ArrayList<>()).add(parsed.getValue());
-            }
+            refs.putIfAbsent(storageId, parseStorageId(storageId));
         }
-
-        // 查询所有类型对应的 ID 名称映射
-        Map<TaskAssigneeEnum, Map<String, String>> nameMap = this.getNamesByTypes(typeIdMap);
-        // 组装返回结果，保持原始顺序
-        return parsedMap.entrySet().stream()
-            .map(entry -> {
-                String storageId = entry.getKey();
-                Pair<TaskAssigneeEnum, String> parsed = entry.getValue();
-                String handlerName = (parsed == null) ? null
-                    : nameMap.getOrDefault(parsed.getKey(), Collections.emptyMap())
-                    .get(parsed.getValue());
-                return new HandlerFeedBackVo(storageId, handlerName);
-            }).toList();
+        Map<TaskAssigneeEnum, Set<String>> idsByType = groupIdentifiers(refs.values());
+        Map<TaskAssigneeEnum, Map<String, String>> namesByType = new EnumMap<>(TaskAssigneeEnum.class);
+        idsByType.forEach((type, identifiers) -> namesByType.put(type, queryNames(type, identifiers)));
+        return storageIds.stream()
+            .map(storageId -> new HandlerFeedBackVo(storageId, nameOf(refs.get(storageId), namesByType)))
+            .collect(Collectors.toList());
     }
 
     /**
-     * 根据任务办理类型查询对应的数据
-     */
-    private RemoteTaskAssigneeVo fetchTaskAssigneeData(TaskAssigneeEnum type, RemoteTaskAssigneeBo taskQuery) {
-        return switch (type) {
-            case USER -> remoteTaskAssigneeService.selectUsersByTaskAssigneeList(taskQuery);
-            case ROLE -> remoteTaskAssigneeService.selectRolesByTaskAssigneeList(taskQuery);
-            case DEPT -> remoteTaskAssigneeService.selectDeptsByTaskAssigneeList(taskQuery);
-            case POST -> remoteTaskAssigneeService.selectPostsByTaskAssigneeList(taskQuery);
-            case SPEL -> spelService.selectSpelByTaskAssigneeList(taskQuery);
-        };
-    }
-
-    /**
-     * 根据任务办理类型获取部门数据
-     */
-    private List<RemoteDeptVo> fetchDeptData(TaskAssigneeEnum type) {
-        if (type.needsDeptService()) {
-            return remoteDeptService.selectDeptsByList();
-        }
-        return new ArrayList<>();
-    }
-
-    /**
-     * 获取权限分组名称
-     *
-     * @param type      任务分配人枚举
-     * @param groupName 权限分组
-     * @return 权限分组名称
-     */
-    private String getGroupName(TaskAssigneeEnum type, String groupName) {
-        if (StringUtils.isEmpty(groupName)) {
-            return DEFAULT_GROUP_NAME;
-        }
-        if (type.needsDeptService()) {
-            return remoteDeptService.selectDeptNameByIds(groupName);
-        }
-        return DEFAULT_GROUP_NAME;
-    }
-
-    /**
-     * 构建部门树状结构
-     */
-    private TreeFunDto<RemoteDeptVo> buildDeptTree(List<RemoteDeptVo> depts) {
-        return new TreeFunDto<>(depts)
-            .setId(dept -> Convert.toStr(dept.getDeptId()))
-            .setName(RemoteDeptVo::getDeptName)
-            .setParentId(dept -> Convert.toStr(dept.getParentId()));
-    }
-
-    /**
-     * 构建任务办理人数据
-     */
-    private HandlerFunDto<RemoteTaskAssigneeVo.TaskHandler> buildHandlerData(RemoteTaskAssigneeVo dto, TaskAssigneeEnum type) {
-        return new HandlerFunDto<>(dto.getList(), dto.getTotal())
-            .setStorageId(assignee -> type.getCode() + assignee.getStorageId())
-            .setHandlerCode(assignee -> StringUtils.blankToDefault(assignee.getHandlerCode(), "无"))
-            .setHandlerName(assignee -> StringUtils.blankToDefault(assignee.getHandlerName(), "无"))
-            .setGroupName(assignee -> this.getGroupName(type, assignee.getGroupName()))
-            .setCreateTime(assignee -> DateUtils.formatLocalDateTime(assignee.getCreateTime()));
-    }
-
-    /**
-     * 批量解析多个存储标识符（storageIds），按类型分类并合并查询用户列表
-     * 输入格式支持多个以逗号分隔的标识（如 "user:123,role:456,789"）
-     * 会自动去重返回结果，非法格式的标识将被忽略
-     *
-     * @param storageIds 多个存储标识符字符串（逗号分隔）
-     * @return 合并后的用户列表，去重后返回，非法格式的标识将被跳过
+     * 把办理人存储标识转换为其中的用户：按类型分组各查一次，合并后按 equals 去重
      */
     @Override
     public List<RemoteUserVo> fetchUsersByStorageIds(String storageIds) {
-        if (StringUtils.isEmpty(storageIds)) {
+        if (StringUtils.isBlank(storageIds)) {
             return List.of();
         }
-        Map<TaskAssigneeEnum, List<String>> typeIdMap = new EnumMap<>(TaskAssigneeEnum.class);
-        for (String storageId : storageIds.split(StringUtils.SEPARATOR)) {
-            Pair<TaskAssigneeEnum, String> parsed = this.parseStorageId(storageId);
-            if (parsed != null) {
-                typeIdMap.computeIfAbsent(parsed.getKey(), k -> new ArrayList<>()).add(parsed.getValue());
+        Map<TaskAssigneeEnum, Set<String>> idsByType = new EnumMap<>(TaskAssigneeEnum.class);
+        for (String storageId : storageIds.split(",")) {
+            AssigneeRef ref = parseStorageId(storageId.trim());
+            if (ref == null || ref.type() == TaskAssigneeEnum.SPEL) {
+                continue;
             }
+            idsByType.computeIfAbsent(ref.type(), type -> new LinkedHashSet<>()).add(ref.identifier());
         }
-        return this.getUsersByTypes(typeIdMap).stream()
-            .distinct()
-            .toList();
-    }
-
-    private List<RemoteUserVo> getUsersByTypes(Map<TaskAssigneeEnum, List<String>> typeIdMap) {
-        return typeIdMap.entrySet().stream()
-            .map(entry -> this.getUsersByType(entry.getKey(), entry.getValue()))
-            .filter(CollUtil::isNotEmpty)
-            .flatMap(Collection::stream)
-            .toList();
-    }
-
-    private Map<TaskAssigneeEnum, Map<String, String>> getNamesByTypes(Map<TaskAssigneeEnum, List<String>> typeIdMap) {
-        Map<TaskAssigneeEnum, Map<String, String>> nameMap = new EnumMap<>(TaskAssigneeEnum.class);
-        typeIdMap.forEach((type, ids) -> nameMap.put(type, this.getNamesByType(type, ids)));
-        return nameMap;
+        List<RemoteUserVo> users = new ArrayList<>();
+        idsByType.forEach((type, identifiers) -> {
+            List<Long> ids = identifiers.stream().map(Convert::toLong).filter(Objects::nonNull).toList();
+            if (ids.isEmpty()) {
+                return;
+            }
+            users.addAll(queryUsers(type, ids));
+        });
+        return new ArrayList<>(new LinkedHashSet<>(users));
     }
 
     /**
-     * 根据指定的任务分配类型（TaskAssigneeEnum）和 ID 列表，获取对应的用户信息列表
-     *
-     * @param type 任务分配类型，表示用户、角色、部门或其他（TaskAssigneeEnum 枚举值）
-     * @param ids  与指定分配类型关联的 ID 列表（例如用户ID、角色ID、部门ID等）
-     * @return 返回包含用户信息的列表。如果类型为用户（USER），则通过用户ID列表查询；
-     * 如果类型为角色（ROLE），则通过角色ID列表查询；
-     * 如果类型为部门（DEPT），则通过部门ID列表查询；
-     * 如果类型为岗位（POST）或无法识别的类型，则返回空列表
+     * 解析存储标识；空白或类型不认识时为非法（记 warn 日志，由调用方跳过）
      */
-    private List<RemoteUserVo> getUsersByType(TaskAssigneeEnum type, List<String> ids) {
-        if (type == TaskAssigneeEnum.SPEL) {
-            return new ArrayList<>();
-        }
-        List<Long> longIds = StreamUtils.toList(ids, Convert::toLong);
-        return switch (type) {
-            case USER -> remoteUserService.selectListByIds(longIds);
-            case ROLE -> remoteUserService.selectUsersByRoleIds(longIds);
-            case DEPT -> remoteUserService.selectUsersByDeptIds(longIds);
-            case POST -> remoteUserService.selectUsersByPostIds(longIds);
-            default -> new ArrayList<>();
-        };
-    }
-
-    /**
-     * 根据任务分配类型和对应 ID 列表，批量查询名称映射关系
-     *
-     * @param type 分配类型（用户、角色、部门、岗位）
-     * @param ids  ID 列表（如用户ID、角色ID等）
-     * @return 返回 Map，其中 key 为 ID，value 为对应的名称
-     */
-    private Map<String, String> getNamesByType(TaskAssigneeEnum type, List<String> ids) {
-        if (type == TaskAssigneeEnum.SPEL) {
-            return spelService.selectRemarksBySpels(ids);
-        }
-
-        List<Long> longIds = StreamUtils.toList(ids, Convert::toLong);
-        Map<Long, String> rawMap = switch (type) {
-            case USER -> remoteUserService.selectUserNicksByIds(longIds);
-            case ROLE -> remoteRoleService.selectRoleNamesByIds(longIds);
-            case DEPT -> remoteDeptService.selectDeptNamesByIds(longIds);
-            case POST -> remotePostService.selectPostNamesByIds(longIds);
-            default -> Collections.emptyMap();
-        };
-        if (MapUtil.isEmpty(rawMap)) {
-            return Collections.emptyMap();
-        }
-        return rawMap.entrySet()
-            .stream()
-            .collect(Collectors.toMap(
-                e -> Convert.toStr(e.getKey()),
-                Map.Entry::getValue
-            ));
-    }
-
-    /**
-     * 解析 storageId 字符串，返回类型和ID的组合
-     *
-     * @param storageId 例如 "user:123" 或 "456"
-     * @return Pair(TaskAssigneeEnum, Long)，如果格式非法返回 null
-     */
-    private Pair<TaskAssigneeEnum, String> parseStorageId(String storageId) {
+    private AssigneeRef parseStorageId(String storageId) {
         if (StringUtils.isBlank(storageId)) {
             return null;
         }
         if (TaskAssigneeEnum.isSpelExpression(storageId)) {
-            return Pair.of(TaskAssigneeEnum.SPEL, storageId);
+            return new AssigneeRef(TaskAssigneeEnum.SPEL, storageId);
         }
+        int separator = storageId.indexOf(':');
         try {
-            String[] parts = storageId.split(StrUtil.COLON, 2);
-            if (parts.length < 2) {
-                return Pair.of(TaskAssigneeEnum.USER, parts[0]);
-            } else {
-                TaskAssigneeEnum type = TaskAssigneeEnum.fromCode(parts[0] + StrUtil.COLON);
-                return Pair.of(type, parts[1]);
+            if (separator < 0) {
+                return new AssigneeRef(TaskAssigneeEnum.USER, storageId);
             }
-        } catch (Exception e) {
-            log.warn("解析 storageId 失败，格式非法：{}，错误信息：{}", storageId, e.getMessage());
+            TaskAssigneeEnum type = TaskAssigneeEnum.fromCode(storageId.substring(0, separator + 1));
+            String identifier = storageId.substring(separator + 1);
+            return identifier.isEmpty() ? null : new AssigneeRef(type, identifier);
+        } catch (ServiceException e) {
+            log.warn("办理人存储标识 {} 不受支持，已跳过", storageId);
             return null;
         }
+    }
+
+    /**
+     * @return 文本不为空白时原样返回，否则显示“无”
+     */
+    private static String displayText(String text) {
+        return StringUtils.isNotBlank(text) ? text : "无";
+    }
+
+    /**
+     * 用户、部门、岗位的分组是部门 ID，翻译为部门名称；其他类型没有分组
+     */
+    private String groupDisplayName(TaskAssigneeEnum type, String groupId) {
+        if (type.needsDeptService() && StringUtils.isNotBlank(groupId)) {
+            return remoteDeptService.selectDeptNameByIds(groupId);
+        }
+        return "默认分组";
+    }
+
+    /**
+     * 把办理人按类型分组（保持出现顺序），供按类型批量查询名称
+     */
+    private static Map<TaskAssigneeEnum, Set<String>> groupIdentifiers(Collection<AssigneeRef> refs) {
+        Map<TaskAssigneeEnum, Set<String>> idsByType = new EnumMap<>(TaskAssigneeEnum.class);
+        for (AssigneeRef ref : refs) {
+            if (ref != null) {
+                idsByType.computeIfAbsent(ref.type(), type -> new LinkedHashSet<>()).add(ref.identifier());
+            }
+        }
+        return idsByType;
+    }
+
+    /**
+     * 按类型查询名称：表达式查备注，用户、角色、部门、岗位按 ID 查名称
+     */
+    private Map<String, String> queryNames(TaskAssigneeEnum type, Set<String> identifiers) {
+        return switch (type) {
+            case SPEL -> spelService.selectRemarksBySpels(List.copyOf(identifiers));
+            case USER -> toStringKeys(remoteUserService.selectUserNicksByIds(toLongIds(identifiers)));
+            case ROLE -> toStringKeys(remoteRoleService.selectRoleNamesByIds(toLongIds(identifiers)));
+            case DEPT -> toStringKeys(remoteDeptService.selectDeptNamesByIds(toLongIds(identifiers)));
+            case POST -> toStringKeys(remotePostService.selectPostNamesByIds(toLongIds(identifiers)));
+        };
+    }
+
+    /**
+     * 按类型查询其中的用户
+     */
+    private List<RemoteUserVo> queryUsers(TaskAssigneeEnum type, List<Long> ids) {
+        return switch (type) {
+            case USER -> remoteUserService.selectListByIds(ids);
+            case ROLE -> remoteUserService.selectUsersByRoleIds(ids);
+            case DEPT -> remoteUserService.selectUsersByDeptIds(ids);
+            case POST -> remoteUserService.selectUsersByPostIds(ids);
+            case SPEL -> List.of();
+        };
+    }
+
+    private static String nameOf(AssigneeRef ref, Map<TaskAssigneeEnum, Map<String, String>> namesByType) {
+        if (ref == null) {
+            return null;
+        }
+        return namesByType.getOrDefault(ref.type(), Map.of()).get(ref.identifier());
+    }
+
+    private static List<Long> toLongIds(Set<String> identifiers) {
+        return identifiers.stream().map(Convert::toLong).filter(Objects::nonNull).toList();
+    }
+
+    private static Map<String, String> toStringKeys(Map<Long, String> names) {
+        Map<String, String> result = new LinkedHashMap<>();
+        names.forEach((id, name) -> result.put(Convert.toStr(id), name));
+        return result;
+    }
+
+    /**
+     * 已解析的存储标识：类型与其中的标识（用户、角色等为 ID 字符串，表达式为整串）
+     */
+    private record AssigneeRef(TaskAssigneeEnum type, String identifier) {
     }
 
 }

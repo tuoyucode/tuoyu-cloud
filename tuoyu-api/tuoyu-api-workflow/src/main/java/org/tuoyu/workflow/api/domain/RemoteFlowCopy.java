@@ -5,11 +5,10 @@ import lombok.Data;
 import java.io.Serial;
 import java.io.Serializable;
 
-
 /**
- * 抄送
+ * 跨模块传递的抄送人
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class RemoteFlowCopy implements Serializable {
@@ -18,7 +17,7 @@ public class RemoteFlowCopy implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 用户id
+     * 用户 ID
      */
     private Long userId;
 

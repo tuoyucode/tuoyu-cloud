@@ -7,133 +7,97 @@ import org.tuoyu.common.core.utils.StringUtils;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
- * 任务分配人枚举
+ * 流程办理人类型：设计器选择办理人的页签，也是节点办理人存储标识的前缀
  *
- * @author AprilWind
+ * @author tuoyu
  */
 @Getter
 @AllArgsConstructor
 public enum TaskAssigneeEnum {
 
     /**
-     * 用户
+     * 用户，存储标识为用户 ID 本身，没有前缀
      */
     USER("用户", ""),
 
     /**
-     * 角色
+     * 角色，存储标识形如 role:角色ID
      */
     ROLE("角色", "role:"),
 
     /**
-     * 部门
+     * 部门，存储标识形如 dept:部门ID
      */
     DEPT("部门", "dept:"),
 
     /**
-     * 岗位
+     * 岗位，存储标识形如 post:岗位ID
      */
     POST("岗位", "post:"),
 
     /**
-     * SPEL表达式
+     * SpEL 表达式，整串就是表达式
      */
     SPEL("SpEL表达式", "");
 
+    /**
+     * 类型名称，也是设计器的页签名
+     */
     private final String desc;
+
+    /**
+     * 存储标识前缀，用户与表达式没有前缀
+     */
     private final String code;
 
     /**
-     * 根据描述获取对应的枚举类型
-     * <p>
-     * 通过传入描述，查找并返回匹配的枚举项。如果未找到匹配项，会抛出 {@link ServiceException}。
-     * </p>
+     * 按页签名称查找类型
      *
-     * @param desc 描述，用于匹配对应的枚举项
-     * @return TaskAssigneeEnum 返回对应的枚举类型
-     * @throws ServiceException 如果未找到匹配的枚举项
+     * @param desc 类型名称
+     * @return 对应的类型
+     * @throws ServiceException 没有该名称时
      */
     public static TaskAssigneeEnum fromDesc(String desc) {
-        for (TaskAssigneeEnum type : values()) {
-            if (type.getDesc().equals(desc)) {
-                return type;
-            }
-        }
-        throw new ServiceException("未知的办理人类型: " + desc);
+        return Arrays.stream(values()).filter(type -> type.getDesc().equals(desc)).findFirst()
+            .orElseThrow(() -> new ServiceException("未知的办理人类型: " + desc));
     }
 
     /**
-     * 根据代码获取对应的枚举类型
-     * <p>
-     * 通过传入代码，查找并返回匹配的枚举项。如果未找到匹配项，会抛出 {@link ServiceException}。
-     * </p>
+     * 按存储标识前缀查找类型（空前缀为用户）
      *
-     * @param code 代码，用于匹配对应的枚举项
-     * @return TaskAssigneeEnum 返回对应的枚举类型
-     * @throws IllegalArgumentException 如果未找到匹配的枚举项
+     * @param code 存储标识前缀
+     * @return 对应的类型
+     * @throws ServiceException 没有该前缀时
      */
     public static TaskAssigneeEnum fromCode(String code) {
-        for (TaskAssigneeEnum type : values()) {
-            if (type.getCode().equals(code)) {
-                return type;
-            }
-        }
-        throw new ServiceException("未知的办理人类型代码: " + code);
+        return Arrays.stream(values()).filter(type -> type.getCode().equals(code)).findFirst()
+            .orElseThrow(() -> new ServiceException("未知的办理人类型代码: " + code));
     }
 
     /**
-     * 获取所有办理人类型的描述列表
-     * <p>
-     * 获取当前枚举类所有项的描述字段列表，通常用于展示选择项。
-     * </p>
-     *
-     * @return List<String> 返回所有办理人类型的描述列表
+     * @return 全部类型的页签名称（声明顺序），设计器的类型下拉
      */
     public static List<String> getAssigneeTypeList() {
-        return Arrays.stream(values())
-            .map(TaskAssigneeEnum::getDesc)
-            .collect(Collectors.toList());
+        return Arrays.stream(values()).map(TaskAssigneeEnum::getDesc).toList();
     }
 
     /**
-     * 获取所有办理人类型的代码列表
-     * <p>
-     * 获取当前枚举类所有项的代码字段列表，通常用于程序内部逻辑的判断。
-     * </p>
-     *
-     * @return List<String> 返回所有办理人类型的代码列表
-     */
-    public static List<String> getAssigneeCodeList() {
-        return Arrays.stream(values())
-            .map(TaskAssigneeEnum::getCode)
-            .collect(Collectors.toList());
-    }
-
-    /**
-     * 判断当前办理人类型是否需要调用部门服务（deptService）
-     *
-     * @return 如果类型是 USER、DEPT 或 POST，则返回 true；否则返回 false
+     * @return 选择该类型时是否需要同时提供部门树（用户、部门、岗位按部门归类）
      */
     public boolean needsDeptService() {
         return this == USER || this == DEPT || this == POST;
     }
 
     /**
-     * 判断给定字符串是否符合 SPEL 表达式格式（以 $ 或 # 开头）
+     * 存储标识是否为表达式（以 {@code $} 或 {@code #} 开头，交给流程表达式求值）
      *
-     * @param value 待判断字符串
-     * @return 是否为 SPEL 表达式
+     * @param value 存储标识
+     * @return true 表示是表达式
      */
     public static boolean isSpelExpression(String value) {
-        if (value == null) {
-            return false;
-        }
-        // $前缀表示默认办理人变量策略
-        // #前缀表示spel办理人变量策略
-        return StringUtils.startsWith(value, "$") || StringUtils.startsWith(value, "#");
+        return StringUtils.isNotEmpty(value) && (value.startsWith("$") || value.startsWith("#"));
     }
 
 }

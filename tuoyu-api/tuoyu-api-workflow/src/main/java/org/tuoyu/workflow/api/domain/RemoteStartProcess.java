@@ -1,7 +1,5 @@
 package org.tuoyu.workflow.api.domain;
 
-
-import cn.hutool.core.util.ObjectUtil;
 import lombok.Data;
 
 import java.io.Serial;
@@ -11,9 +9,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 启动流程对象
+ * 跨模块传递的启动流程请求：业务模块发起审批时使用
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class RemoteStartProcess implements Serializable {
@@ -22,7 +20,7 @@ public class RemoteStartProcess implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 业务唯一值id
+     * 业务唯一值 ID
      */
     private String businessId;
 
@@ -32,12 +30,12 @@ public class RemoteStartProcess implements Serializable {
     private String flowCode;
 
     /**
-     * 办理人(可不填 用于覆盖当前节点办理人)
+     * 办理人（可不填，用于覆盖申请人节点的办理人）
      */
     private String handler;
 
     /**
-     * 流程变量，前端会提交一个元素{'entity': {业务详情数据对象}}
+     * 流程变量，前端会提交一个元素 {'entity': {业务详情数据对象}}
      */
     private Map<String, Object> variables;
 
@@ -56,7 +54,7 @@ public class RemoteStartProcess implements Serializable {
     }
 
     public RemoteFlowInstanceBizExt getBizExt() {
-        if (ObjectUtil.isNull(bizExt)) {
+        if (bizExt == null) {
             bizExt = new RemoteFlowInstanceBizExt();
         }
         return bizExt;

@@ -7,9 +7,9 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 撤销任务请求对象
+ * 撤销流程请求对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowCancelBo implements Serializable {
@@ -18,13 +18,14 @@ public class FlowCancelBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 任务ID
+     * 业务 ID
      */
     @NotBlank(message = "业务ID不能为空")
     private String businessId;
 
     /**
-     * 办理意见
+     * 撤销原因
      */
     private String message;
+
 }

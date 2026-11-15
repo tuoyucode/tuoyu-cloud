@@ -1,39 +1,31 @@
 package org.tuoyu.workflow.handler;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.convert.Convert;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.tuoyu.common.core.utils.StreamUtils;
-import org.tuoyu.common.core.utils.StringUtils;
-import org.tuoyu.common.core.context.UserContext;
-import org.tuoyu.system.api.domain.vo.RemoteUserVo;
-import org.dromara.warm.flow.core.dto.FlowParams;
 import org.dromara.warm.flow.core.handler.PermissionHandler;
+import org.springframework.stereotype.Component;
+import org.tuoyu.common.core.context.UserContext;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
 import org.tuoyu.workflow.service.IFlwTaskAssigneeService;
-import org.springframework.stereotype.Component;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * 办理人权限处理器
+ * 流程办理权限：当前用户能否办理任务按用户 ID 判断；设计器配置的办理人（用户、角色、部门、岗位、表达式）
+ * 经 {@link IFlwTaskAssigneeService} 统一转换为用户 ID
  *
- * @author AprilWind
+ * @author tuoyu
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
 @Component
-@Slf4j
 public class WorkflowPermissionHandler implements PermissionHandler {
 
-    private final IFlwTaskAssigneeService flwTaskAssigneeService;
+    private final IFlwTaskAssigneeService taskAssigneeService;
 
     /**
-     * 办理人权限标识，比如用户，角色，部门等，用于校验是否有权限办理任务
-     * 后续在{@link FlowParams#getPermissionFlag}  中获取
-     * 返回当前用户权限集合
+     * @return 当前用户的权限标识（用户 ID 字符串），没有登录用户时为 [null]
      */
     @Override
     public List<String> permissions() {
@@ -41,9 +33,7 @@ public class WorkflowPermissionHandler implements PermissionHandler {
     }
 
     /**
-     * 获取当前办理人
-     *
-     * @return 当前办理人
+     * @return 当前办理人（用户 ID 字符串），没有登录用户时为 null
      */
     @Override
     public String getHandler() {
@@ -51,16 +41,19 @@ public class WorkflowPermissionHandler implements PermissionHandler {
     }
 
     /**
-     * 转换办理人，比如设计器中预设了能办理的人，如果其中包含角色或者部门id等，可以通过此接口进行转换成用户id
+     * 把设计器配置的办理人转换为用户 ID 列表（角色、部门、岗位展开为其中的用户，表达式求值后展开）
+     *
+     * @param permissions 办理人存储标识列表
+     * @return 用户 ID 字符串列表，入参为空时原样返回
      */
     @Override
     public List<String> convertPermissions(List<String> permissions) {
-        if (CollUtil.isEmpty(permissions)) {
+        if (permissions == null || permissions.isEmpty()) {
             return permissions;
         }
-        String storageIds = CollUtil.join(permissions, StringUtils.SEPARATOR);
-        List<RemoteUserVo> users = flwTaskAssigneeService.fetchUsersByStorageIds(storageIds);
-        return StreamUtils.toList(users, userDTO -> Convert.toStr(userDTO.getUserId()));
+        return taskAssigneeService.fetchUsersByStorageIds(String.join(",", permissions)).stream()
+            .map(user -> Objects.toString(user.getUserId(), null))
+            .toList();
     }
 
 }

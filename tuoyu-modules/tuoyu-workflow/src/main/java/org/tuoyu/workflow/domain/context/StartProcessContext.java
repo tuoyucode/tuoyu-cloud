@@ -13,57 +13,56 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 启动流程 LiteFlow 上下文。
- * <p>
- * 链路内保存启动参数、流程定义、流程实例和首个任务等中间结果。
+ * 启动流程链路上下文：准备节点把请求整理为业务 ID、变量与业务扩展，
+ * 后续节点按是否已有实例分别走续提交或新启动，并写入结果
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class StartProcessContext {
 
     /**
-     * 启动流程入参。
+     * 启动流程请求
      */
     private final StartProcessBo startProcessBo;
 
     /**
-     * 业务唯一标识。
+     * 业务 ID（请求中的业务 ID 原值）
      */
     private String businessId;
 
     /**
-     * 流程变量。
+     * 流程变量（请求中的同一个 Map）
      */
     private Map<String, Object> variables;
 
     /**
-     * 流程实例业务扩展信息。
+     * 流程实例的业务扩展信息（请求中的同一个对象）
      */
     private FlowInstanceBizExt bizExt;
 
     /**
-     * 已存在的流程实例，非空时走续提交逻辑。
+     * 该业务 ID 已有的流程实例（续提交时使用）
      */
     private FlowInstance existingInstance;
 
     /**
-     * 已发布的流程定义。
+     * 本次启动使用的流程定义
      */
     private Definition definition;
 
     /**
-     * 新启动的流程实例。
+     * 新启动的流程实例
      */
     private Instance instance;
 
     /**
-     * 当前流程实例下生成的任务列表。
+     * 新启动实例生成的任务
      */
     private List<Task> taskList;
 
     /**
-     * 启动流程返回结果。
+     * 启动结果（实例 ID 与申请人任务 ID）
      */
     private RemoteStartProcessReturn startProcessReturn;
 

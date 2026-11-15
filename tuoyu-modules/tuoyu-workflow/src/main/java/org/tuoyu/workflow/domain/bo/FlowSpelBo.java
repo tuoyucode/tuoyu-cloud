@@ -13,10 +13,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 流程spel表达式定义业务对象 flow_spel
+ * 流程表达式请求对象
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author tuoyu
  */
 @Data
 @AutoMapper(target = FlowSpel.class, reverseConvertGenerate = false)
@@ -26,7 +25,7 @@ public class FlowSpelBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 主键id
+     * 主键 ID
      */
     private Long id;
 
@@ -46,7 +45,7 @@ public class FlowSpelBo implements Serializable {
     private String methodParams;
 
     /**
-     * 预览spel值
+     * 预览 SpEL 值
      */
     @NotBlank(message = "预览spel值不能为空", groups = {OnCreate.class, OnUpdate.class})
     private String viewSpel;

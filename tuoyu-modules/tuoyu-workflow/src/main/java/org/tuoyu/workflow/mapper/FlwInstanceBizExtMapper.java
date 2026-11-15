@@ -1,63 +1,48 @@
 package org.tuoyu.workflow.mapper;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.tuoyu.common.mybatis.core.query.QueryBuilder;
 import org.tuoyu.workflow.domain.FlowInstanceBizExt;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
- * 流程实例业务扩展Mapper接口
+ * 流程实例业务扩展信息 Mapper
  *
- * @author may
- * @date 2025-08-05
+ * @author tuoyu
  */
 public interface FlwInstanceBizExtMapper extends BaseMapper<FlowInstanceBizExt> {
 
     /**
-     * 根据 instanceId 保存或更新流程实例业务扩展
+     * 按流程实例保存业务扩展信息：同一实例只保留一条，重复启动（退回后再次提交）时覆盖
      *
-     * @param entity 流程实例业务扩展实体
-     * @return 操作是否成功
+     * @param entity 业务扩展信息
+     * @return 影响行数
      */
     default int saveOrUpdateByInstanceId(FlowInstanceBizExt entity) {
-        // 查询是否存在
-        FlowInstanceBizExt exist = this.selectOne(QueryBuilder.lambda(FlowInstanceBizExt.class)
+        FlowInstanceBizExt existing = selectOne(QueryBuilder.lambda(FlowInstanceBizExt.class)
             .eq(FlowInstanceBizExt::getInstanceId, entity.getInstanceId())
             .build());
-
-        if (ObjectUtil.isNotNull(exist)) {
-            // 存在就带上主键更新
-            entity.setId(exist.getId());
+        if (existing != null) {
+            entity.setId(existing.getId());
             return updateById(entity);
-        } else {
-            // 不存在就插入
-            return insert(entity);
         }
+        return insert(entity);
     }
 
     /**
-     * 按照流程实例ID删除单个流程实例业务扩展
+     * 按流程实例删除业务扩展信息（逻辑删除）
      *
-     * @param instanceId 流程实例ID
-     * @return 删除的行数
-     */
-    default int deleteByInstId(Long instanceId) {
-        return this.delete(QueryBuilder.lambda(FlowInstanceBizExt.class)
-            .eq(FlowInstanceBizExt::getInstanceId, instanceId)
-            .build());
-    }
-
-    /**
-     * 按照流程实例ID批量删除流程实例业务扩展
-     *
-     * @param instanceIds 流程实例ID列表
-     * @return 删除的行数
+     * @param instanceIds 流程实例 ID
+     * @return 影响行数
      */
     default int deleteByInstIds(Collection<Long> instanceIds) {
-        return this.delete(QueryBuilder.lambda(FlowInstanceBizExt.class)
-            .in(FlowInstanceBizExt::getInstanceId, instanceIds)
+        if (instanceIds == null || instanceIds.isEmpty()) {
+            return 0;
+        }
+        return delete(QueryBuilder.lambda(FlowInstanceBizExt.class)
+            .in(FlowInstanceBizExt::getInstanceId, List.copyOf(instanceIds))
             .build());
     }
 

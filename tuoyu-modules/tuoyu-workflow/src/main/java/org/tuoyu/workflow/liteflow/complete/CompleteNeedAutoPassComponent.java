@@ -6,12 +6,12 @@ import org.tuoyu.workflow.common.ConditionalOnEnable;
 import org.tuoyu.workflow.domain.context.CompleteTaskContext;
 
 /**
- * 判断办理任务后是否进入自动审批分支。
+ * 办理的条件节点：流程实例开启自动审批时继续自动办理
  *
- * @author may
+ * @author tuoyu
  */
-@ConditionalOnEnable
 @LiteflowComponent("completeNeedAutoPass")
+@ConditionalOnEnable
 public class CompleteNeedAutoPassComponent extends NodeBooleanComponent {
 
     @Override

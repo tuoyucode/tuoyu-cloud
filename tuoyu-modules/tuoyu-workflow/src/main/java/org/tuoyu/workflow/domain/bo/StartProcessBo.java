@@ -1,7 +1,5 @@
 package org.tuoyu.workflow.domain.bo;
 
-
-import cn.hutool.core.util.ObjectUtil;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import org.tuoyu.common.core.validate.OnCreate;
@@ -14,9 +12,9 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 启动流程对象
+ * 启动流程请求对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class StartProcessBo implements Serializable {
@@ -25,7 +23,7 @@ public class StartProcessBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 业务唯一值id
+     * 业务唯一值 ID
      */
     @NotBlank(message = "业务ID不能为空", groups = {OnCreate.class})
     private String businessId;
@@ -37,12 +35,12 @@ public class StartProcessBo implements Serializable {
     private String flowCode;
 
     /**
-     * 办理人(可不填 用于覆盖当前节点办理人)
+     * 办理人（可不填，用于覆盖申请人节点的办理人）
      */
     private String handler;
 
     /**
-     * 流程变量，前端会提交一个元素{'entity': {业务详情数据对象}}
+     * 流程变量，前端会提交一个元素 {'entity': {业务详情数据对象}}
      */
     private Map<String, Object> variables;
 
@@ -61,9 +59,10 @@ public class StartProcessBo implements Serializable {
     }
 
     public FlowInstanceBizExt getBizExt() {
-        if (ObjectUtil.isNull(bizExt)) {
+        if (bizExt == null) {
             bizExt = new FlowInstanceBizExt();
         }
         return bizExt;
     }
+
 }

@@ -8,9 +8,9 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 抄送对象
+ * 抄送人视图对象
  *
- * @author AprilWind
+ * @author tuoyu
  */
 @Data
 public class FlowCopyVo implements Serializable {
@@ -19,7 +19,7 @@ public class FlowCopyVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 用户id
+     * 用户 ID
      */
     private Long userId;
 
@@ -29,6 +29,12 @@ public class FlowCopyVo implements Serializable {
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "userId")
     private String nickName;
 
+    public FlowCopyVo() {
+    }
+
+    /**
+     * @param userId 用户 ID
+     */
     public FlowCopyVo(Long userId) {
         this.userId = userId;
     }

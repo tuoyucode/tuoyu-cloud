@@ -7,9 +7,9 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 作废请求对象
+ * 作废流程请求对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowInvalidBo implements Serializable {
@@ -18,13 +18,14 @@ public class FlowInvalidBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 流程实例id
+     * 流程实例 ID
      */
     @NotNull(message = "流程实例id为空")
     private Long id;
 
     /**
-     * 审批意见
+     * 作废原因
      */
     private String comment;
+
 }

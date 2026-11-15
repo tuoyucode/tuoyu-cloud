@@ -1,58 +1,61 @@
 package org.tuoyu.workflow.liteflow.operation;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeComponent;
 import lombok.RequiredArgsConstructor;
 import org.tuoyu.common.core.utils.StringUtils;
 import org.tuoyu.system.api.RemoteUserService;
+import org.tuoyu.system.api.domain.vo.RemoteUserVo;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
+import org.tuoyu.workflow.common.constant.FlowConstant;
 import org.tuoyu.workflow.domain.bo.TaskOperationBo;
 import org.tuoyu.workflow.domain.context.TaskOperationContext;
 import org.tuoyu.workflow.service.IFlwCommonService;
 
-import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
-
-import static org.tuoyu.workflow.common.constant.FlowConstant.PATH_TASK_WAITING;
+import java.util.Objects;
 
 /**
- * 任务操作成功后发送待办消息。
+ * 任务操作通知：把操作告知接收人（委派、转办的 userId 与加签、减签的 userIds），
+ * 跳转到我的待办；没有意见时使用默认内容
  *
- * @author may
+ * @author tuoyu
  */
-@ConditionalOnEnable
 @RequiredArgsConstructor
 @LiteflowComponent("taskOpNotify")
+@ConditionalOnEnable
 public class TaskOpNotifyComponent extends NodeComponent {
 
     private final IFlwCommonService flwCommonService;
-
     private final RemoteUserService remoteUserService;
 
     @Override
     public void process() {
         TaskOperationContext context = getContextBean(TaskOperationContext.class);
-        TaskOperationBo bo = context.getTaskOperationBo();
-        List<Long> userIdList = new ArrayList<>();
-        if (StringUtils.isNotBlank(bo.getUserId())) {
-            userIdList.add(Convert.toLong(bo.getUserId()));
+        TaskOperationBo request = context.getTaskOperationBo();
+        LinkedHashSet<Long> receiverIds = new LinkedHashSet<>();
+        if (StringUtils.isNotBlank(request.getUserId())) {
+            receiverIds.add(Convert.toLong(request.getUserId(), null));
         }
-        if (CollUtil.isNotEmpty(bo.getUserIds())) {
-            userIdList.addAll(bo.getUserIds().stream().map(Convert::toLong).toList());
+        if (request.getUserIds() != null) {
+            request.getUserIds().stream()
+                .filter(StringUtils::isNotBlank)
+                .map(id -> Convert.toLong(id, null))
+                .filter(Objects::nonNull)
+                .forEach(receiverIds::add);
         }
-        if (CollUtil.isEmpty(userIdList)) {
+        receiverIds.remove(null);
+        if (receiverIds.isEmpty()) {
             return;
         }
-        // 转办、委托、加减签等运行时操作，消息接收人统一从“我的待办”进入处理。
-        flwCommonService.sendMessage(
-            bo.getMessageType(),
-            StringUtils.isNotBlank(bo.getMessage()) ? bo.getMessage() : "单据「" + context.getOperation().getDesc() + "」通知",
-            "单据「" + context.getOperation().getDesc() + "」提醒",
-            remoteUserService.selectListByIds(userIdList),
-            PATH_TASK_WAITING
-        );
+        List<RemoteUserVo> receivers = remoteUserService.selectListByIds(receiverIds);
+        String operationDesc = context.getOperation().getDesc();
+        String content = StringUtils.isBlank(request.getMessage())
+            ? "单据「" + operationDesc + "」通知" : request.getMessage();
+        flwCommonService.sendMessage(request.getMessageType(), content, "单据「" + operationDesc + "」提醒",
+            receivers, FlowConstant.PATH_TASK_WAITING);
     }
 
 }

@@ -4,27 +4,24 @@ import cn.hutool.core.convert.Convert;
 import com.yomahub.liteflow.annotation.LiteflowComponent;
 import com.yomahub.liteflow.core.NodeComponent;
 import lombok.RequiredArgsConstructor;
-import org.tuoyu.common.core.enums.BusinessStatusEnum;
 import org.dromara.warm.flow.core.dto.FlowParams;
-import org.dromara.warm.flow.core.enums.SkipType;
 import org.dromara.warm.flow.core.service.TaskService;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
-import org.tuoyu.workflow.common.enums.TaskStatusEnum;
+import org.tuoyu.workflow.common.constant.FlowConstant;
 import org.tuoyu.workflow.domain.bo.CompleteTaskBo;
 import org.tuoyu.workflow.domain.context.CompleteTaskContext;
 
 import java.util.Map;
 
-import static org.tuoyu.workflow.common.constant.FlowConstant.*;
-
 /**
- * 构建办理参数并执行当前任务跳转。
+ * 办理执行：按请求构建办理参数（通过、待审核、历史状态 pass）并跳转当前任务；
+ * 是否忽略办理人、委派、会签校验只由流程变量决定（内部代码设置），读取实例的自动审批开关
  *
- * @author may
+ * @author tuoyu
  */
-@ConditionalOnEnable
 @RequiredArgsConstructor
 @LiteflowComponent("completeExecute")
+@ConditionalOnEnable
 public class CompleteExecuteComponent extends NodeComponent {
 
     private final TaskService taskService;
@@ -32,23 +29,22 @@ public class CompleteExecuteComponent extends NodeComponent {
     @Override
     public void process() {
         CompleteTaskContext context = getContextBean(CompleteTaskContext.class);
-        CompleteTaskBo completeTaskBo = context.getCompleteTaskBo();
-        Map<String, Object> variables = completeTaskBo.getVariables();
-        FlowParams flowParams = FlowParams.build()
-            .handler(completeTaskBo.getHandler())
+        CompleteTaskBo request = context.getCompleteTaskBo();
+        Map<String, Object> variables = request.getVariables();
+        FlowParams params = FlowParams.build()
+            .handler(request.getHandler())
             .variable(variables)
-            .ignore(Convert.toBool(variables.getOrDefault(VAR_IGNORE, false)))
-            .ignoreDepute(Convert.toBool(variables.getOrDefault(VAR_IGNORE_DEPUTE, false)))
-            .ignoreCooperate(Convert.toBool(variables.getOrDefault(VAR_IGNORE_COOPERATE, false)))
-            .skipType(SkipType.PASS.getKey())
-            .message(completeTaskBo.getMessage())
-            .flowStatus(BusinessStatusEnum.WAITING.getStatus())
-            .hisStatus(TaskStatusEnum.PASS.getStatus())
-            .hisTaskExt(completeTaskBo.getFileId());
-
-        context.setFlowParams(flowParams);
-        context.setAutoPass(Convert.toBool(context.getInstance().getVariableMap().getOrDefault(AUTO_PASS, false)));
-        taskService.skip(context.getFlowTask().getId(), flowParams);
+            .ignore(Convert.toBool(variables.get(FlowConstant.VAR_IGNORE), false))
+            .ignoreDepute(Convert.toBool(variables.get(FlowConstant.VAR_IGNORE_DEPUTE), false))
+            .ignoreCooperate(Convert.toBool(variables.get(FlowConstant.VAR_IGNORE_COOPERATE), false))
+            .skipType("PASS")
+            .message(request.getMessage())
+            .flowStatus("waiting")
+            .hisStatus("pass")
+            .hisTaskExt(request.getFileId());
+        context.setFlowParams(params);
+        context.setAutoPass(Convert.toBool(context.getInstance().getVariableMap().get(FlowConstant.AUTO_PASS), false));
+        taskService.skip(context.getFlowTask().getId(), params);
     }
 
 }

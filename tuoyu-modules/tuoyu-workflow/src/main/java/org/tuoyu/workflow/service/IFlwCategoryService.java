@@ -9,102 +9,78 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 流程分类Service接口
+ * 流程分类 服务层
  *
- * @author may
+ * @author tuoyu
  */
 public interface IFlwCategoryService {
 
     /**
-     * 查询流程分类
+     * 查询流程分类详情（带上级分类名称）
      *
-     * @param categoryId 主键
-     * @return 流程分类
+     * @param categoryId 分类 ID
+     * @return 分类视图，不存在时为 null
      */
     FlowCategoryVo queryById(Long categoryId);
 
     /**
-     * 根据流程分类ID查询流程分类名称
+     * 查询分类名称（带缓存）
      *
-     * @param categoryId 流程分类ID
-     * @return 流程分类名称
+     * @param categoryId 分类 ID
+     * @return 分类名称，不存在或 ID 为 null 时为 null
      */
     String selectCategoryNameById(Long categoryId);
 
     /**
-     * 根据流程分类ID查询流程分类名称
+     * 批量查询分类名称
      *
-     * @param categoryIds 流程分类ID
-     * @return 流程分类名称
+     * @param categoryIds 分类 ID
+     * @return ID 到名称的映射，入参为空时为空 Map
      */
     Map<Long, String> selectCategoryNameByIds(Set<Long> categoryIds);
 
     /**
-     * 查询符合条件的流程分类列表
+     * 查询流程分类列表
      *
      * @param bo 查询条件
-     * @return 流程分类列表
+     * @return 分类列表
      */
     List<FlowCategoryVo> queryList(FlowCategoryBo bo);
 
     /**
-     * 统计符合条件的流程分类数量（导出前先统计，查询条件与列表一致）
+     * 按列表条件统计分类总数（导出前检查行数）
      *
      * @param bo 查询条件
-     * @return 行数
+     * @return 总数
      */
     long countList(FlowCategoryBo bo);
 
     /**
-     * 查询流程分类树结构信息
+     * 查询分类树（多根），供各页面按分类筛选
      *
-     * @param category 流程分类信息
-     * @return 流程分类树信息集合
+     * @param category 查询条件
+     * @return 分类树，没有分类时为空列表
      */
     List<Tree<String>> selectCategoryTreeList(FlowCategoryBo category);
 
     /**
-     * 校验流程分类名称是否唯一
+     * 新增流程分类：同一上级下名称唯一
      *
-     * @param category 流程分类信息
-     * @return 结果
-     */
-    boolean checkCategoryNameUnique(FlowCategoryBo category);
-
-    /**
-     * 查询流程分类是否存在流程定义
-     *
-     * @param categoryId 流程分类ID
-     * @return 结果 true 存在 false 不存在
-     */
-    boolean checkCategoryExistDefinition(Long categoryId);
-
-    /**
-     * 是否存在流程分类子节点
-     *
-     * @param categoryId 流程分类ID
-     * @return 结果
-     */
-    boolean hasChildByCategoryId(Long categoryId);
-
-    /**
-     * 新增流程分类：父级分类不存在、同一父级下名称重复时抛出业务异常
-     *
-     * @param bo 流程分类
+     * @param bo 分类信息
      */
     void insertByBo(FlowCategoryBo bo);
 
     /**
-     * 修改流程分类：分类不存在、名称重复、上级是自己时抛出业务异常
+     * 修改流程分类：不能把上级改为自己或自己的下级，换上级时同步全部下级的祖级
      *
-     * @param bo 流程分类
+     * @param bo 分类信息
      */
     void updateByBo(FlowCategoryBo bo);
 
     /**
-     * 删除流程分类信息：默认分类、有下级分类或已有流程定义时抛出业务异常
+     * 删除流程分类：默认分类、有下级分类或已被流程定义使用的分类不能删除
      *
-     * @param categoryId 主键
+     * @param categoryId 分类 ID
      */
     void deleteWithValidById(Long categoryId);
 

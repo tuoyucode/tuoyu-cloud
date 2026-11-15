@@ -1,18 +1,21 @@
 package org.tuoyu.workflow.service.impl;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.lang.tree.Tree;
-import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
-import org.tuoyu.common.core.exception.ServiceException;
-import org.tuoyu.common.core.utils.*;
-import org.tuoyu.common.mybatis.core.page.PageParam;
-import org.tuoyu.common.mybatis.core.query.QueryBuilder;
 import org.dromara.warm.flow.core.service.DefService;
 import org.dromara.warm.flow.orm.entity.FlowDefinition;
 import org.dromara.warm.flow.ui.service.CategoryService;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.tuoyu.common.core.exception.ServiceException;
+import org.tuoyu.common.core.utils.BeanMapper;
+import org.tuoyu.common.core.utils.TreeBuildUtils;
+import org.tuoyu.common.mybatis.core.page.PageParam;
+import org.tuoyu.common.mybatis.core.query.LambdaQueryBuilder;
+import org.tuoyu.common.mybatis.core.query.QueryBuilder;
 import org.tuoyu.workflow.common.ConditionalOnEnable;
 import org.tuoyu.workflow.common.constant.FlowConstant;
 import org.tuoyu.workflow.domain.FlowCategory;
@@ -20,17 +23,18 @@ import org.tuoyu.workflow.domain.bo.FlowCategoryBo;
 import org.tuoyu.workflow.domain.vo.FlowCategoryVo;
 import org.tuoyu.workflow.mapper.FlwCategoryMapper;
 import org.tuoyu.workflow.service.IFlwCategoryService;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * 流程分类Service业务层处理
+ * 流程分类 服务层实现。分类是平台共享的数据（表不分租户），写接口只允许超级管理员
  *
- * @author may
+ * @author tuoyu
  */
 @ConditionalOnEnable
 @RequiredArgsConstructor
@@ -38,276 +42,220 @@ import java.util.*;
 public class FlwCategoryServiceImpl implements IFlwCategoryService, CategoryService {
 
     private final DefService defService;
-    private final FlwCategoryMapper categoryMapper;
+    private final FlwCategoryMapper baseMapper;
 
     /**
-     * 查询流程分类
-     *
-     * @param categoryId 主键
-     * @return 流程分类
+     * 根分类的父 ID
      */
+    private static final long ROOT_PARENT_ID = 0L;
+
     @Override
     public FlowCategoryVo queryById(Long categoryId) {
-        FlowCategoryVo category = BeanMapper.map(categoryMapper.selectById(categoryId), FlowCategoryVo.class);
-        if (ObjectUtil.isNull(category)) {
+        FlowCategory category = baseMapper.selectById(categoryId);
+        if (category == null) {
             return null;
         }
-        FlowCategory parentCategory = categoryMapper.selectOne(QueryBuilder.lambda(FlowCategory.class)
+        FlowCategoryVo vo = BeanMapper.map(category, FlowCategoryVo.class);
+        FlowCategory parent = baseMapper.selectOne(QueryBuilder.lambda(FlowCategory.class)
             .select(FlowCategory::getCategoryName)
-            .eq(FlowCategory::getCategoryId, category.getParentId())
+            .eq(FlowCategory::getCategoryId, vo.getParentId())
             .build());
-        category.setParentName(ObjectUtils.notNullGetter(parentCategory, FlowCategory::getCategoryName));
-        return category;
+        vo.setParentName(parent == null ? null : parent.getCategoryName());
+        return vo;
     }
 
-    /**
-     * 根据流程分类ID查询流程分类名称
-     *
-     * @param categoryId 流程分类ID
-     * @return 流程分类名称
-     */
     @Cacheable(cacheNames = FlowConstant.FLOW_CATEGORY_NAME, key = "#categoryId")
     @Override
     public String selectCategoryNameById(Long categoryId) {
-        if (ObjectUtil.isNull(categoryId)) {
+        if (categoryId == null) {
             return null;
         }
-        FlowCategory category = categoryMapper.selectOne(QueryBuilder.lambda(FlowCategory.class)
+        FlowCategory category = baseMapper.selectOne(QueryBuilder.lambda(FlowCategory.class)
             .select(FlowCategory::getCategoryName)
             .eq(FlowCategory::getCategoryId, categoryId)
             .build());
-        return ObjectUtils.notNullGetter(category, FlowCategory::getCategoryName);
+        return category == null ? null : category.getCategoryName();
     }
 
-    /**
-     * 根据流程分类ID查询流程分类名称
-     *
-     * @param categoryIds 流程分类ID
-     * @return 流程分类名称
-     */
     @Override
     public Map<Long, String> selectCategoryNameByIds(Set<Long> categoryIds) {
-        if (CollUtil.isEmpty(categoryIds)) {
-            return Collections.emptyMap();
+        if (categoryIds == null || categoryIds.isEmpty()) {
+            return Map.of();
         }
-        List<FlowCategory> list = categoryMapper.selectList(QueryBuilder.lambda(FlowCategory.class)
-            .select(FlowCategory::getCategoryId, FlowCategory::getCategoryName)
-            .in(FlowCategory::getCategoryId, categoryIds)
-            .build());
-        return StreamUtils.toMap(list, FlowCategory::getCategoryId, FlowCategory::getCategoryName);
+        return baseMapper.selectList(QueryBuilder.lambda(FlowCategory.class)
+                .select(FlowCategory::getCategoryId, FlowCategory::getCategoryName)
+                .in(FlowCategory::getCategoryId, categoryIds)
+                .build())
+            .stream().collect(Collectors.toMap(FlowCategory::getCategoryId, FlowCategory::getCategoryName, (first, second) -> first));
     }
 
-
-    /**
-     * 查询符合条件的流程分类列表
-     *
-     * @param bo 查询条件
-     * @return 流程分类列表
-     */
     @Override
     public List<FlowCategoryVo> queryList(FlowCategoryBo bo) {
-        LambdaQueryWrapper<FlowCategory> lqw = buildQueryWrapper(bo);
-        return BeanMapper.mapList(categoryMapper.selectList(lqw), FlowCategoryVo.class);
+        return BeanMapper.mapList(baseMapper.selectList(listQuery(bo).build()), FlowCategoryVo.class);
     }
 
-    /**
-     * 统计符合条件的流程分类数量（导出前先统计，查询条件与列表一致）
-     */
     @Override
     public long countList(FlowCategoryBo bo) {
-        return categoryMapper.selectPage(PageParam.countOnly(), buildQueryWrapper(bo)).getTotal();
+        return baseMapper.selectPage(PageParam.countOnly(), listQuery(bo).build()).getTotal();
     }
 
-    /**
-     * 查询流程分类树结构信息
-     *
-     * @param category 流程分类信息
-     * @return 流程分类树信息集合
-     */
     @Override
     public List<Tree<String>> selectCategoryTreeList(FlowCategoryBo category) {
-        List<FlowCategoryVo> categoryList = this.queryList(category);
-        if (CollUtil.isEmpty(categoryList)) {
-            return CollUtil.newArrayList();
+        List<FlowCategory> categories = baseMapper.selectList(listQuery(category).build());
+        if (categories.isEmpty()) {
+            return new ArrayList<>();
         }
-        return TreeBuildUtils.buildMultiRoot(
-            categoryList,
-            node -> Convert.toStr(node.getCategoryId()),
-            node -> Convert.toStr(node.getParentId()),
-            (node, treeNode) -> treeNode
-                .setId(Convert.toStr(node.getCategoryId()))
-                .setParentId(Convert.toStr(node.getParentId()))
-                .setName(node.getCategoryName())
-                .setWeight(node.getOrderNum())
-        );
+        return TreeBuildUtils.buildMultiRoot(categories,
+            item -> Convert.toStr(item.getCategoryId()),
+            item -> Convert.toStr(item.getParentId()),
+            (item, treeNode) -> {
+                treeNode.setId(Convert.toStr(item.getCategoryId()));
+                treeNode.setParentId(Convert.toStr(item.getParentId()));
+                treeNode.setName(item.getCategoryName());
+                treeNode.setWeight(item.getOrderNum());
+            });
+    }
+
+    @Override
+    public void insertByBo(FlowCategoryBo bo) {
+        if (existsSameName(bo.getCategoryName(), bo.getParentId(), bo.getCategoryId())) {
+            throw new ServiceException("新增流程分类'" + bo.getCategoryName() + "'失败，流程分类名称已存在");
+        }
+        FlowCategory parent = baseMapper.selectById(bo.getParentId());
+        if (parent == null) {
+            throw new ServiceException("父级流程分类不存在!");
+        }
+        FlowCategory entity = BeanMapper.map(bo, FlowCategory.class);
+        entity.setAncestors(parent.getAncestors() + "," + bo.getParentId());
+        baseMapper.insert(entity);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(cacheNames = FlowConstant.FLOW_CATEGORY_NAME, key = "#bo.categoryId")
+    @Override
+    public void updateByBo(FlowCategoryBo bo) {
+        if (existsSameName(bo.getCategoryName(), bo.getParentId(), bo.getCategoryId())) {
+            throw new ServiceException("修改流程分类'" + bo.getCategoryName() + "'失败，流程分类名称已存在");
+        }
+        if (Objects.equals(bo.getParentId(), bo.getCategoryId())) {
+            throw new ServiceException("修改流程分类'" + bo.getCategoryName() + "'失败，上级流程分类不能是自己");
+        }
+        FlowCategory original = baseMapper.selectById(bo.getCategoryId());
+        if (original == null) {
+            throw new ServiceException("流程分类不存在，无法修改");
+        }
+        if (Objects.equals(original.getParentId(), ROOT_PARENT_ID) && !Objects.equals(bo.getParentId(), ROOT_PARENT_ID)) {
+            throw new ServiceException("不允许修改顶级分类的父级节点");
+        }
+        String ancestors = original.getAncestors();
+        if (!Objects.equals(bo.getParentId(), original.getParentId())) {
+            FlowCategory parent = baseMapper.selectById(bo.getParentId());
+            if (parent == null) {
+                throw new ServiceException("父级流程分类不存在!");
+            }
+            if (containsAncestor(parent.getAncestors(), bo.getCategoryId())) {
+                throw new ServiceException("修改流程分类'" + bo.getCategoryName() + "'失败，上级流程分类不能是自己的下级");
+            }
+            ancestors = parent.getAncestors() + "," + parent.getCategoryId();
+            moveChildren(bo.getCategoryId(), original.getAncestors(), ancestors);
+        }
+        FlowCategory entity = BeanMapper.map(bo, FlowCategory.class);
+        entity.setAncestors(ancestors);
+        baseMapper.updateById(entity);
+    }
+
+    @CacheEvict(cacheNames = FlowConstant.FLOW_CATEGORY_NAME, key = "#categoryId")
+    @Override
+    public void deleteWithValidById(Long categoryId) {
+        if (Objects.equals(categoryId, FlowConstant.FLOW_CATEGORY_ID)) {
+            throw new ServiceException("默认流程分类,不允许删除");
+        }
+        if (baseMapper.exists(QueryBuilder.lambda(FlowCategory.class).eq(FlowCategory::getParentId, categoryId).build())) {
+            throw new ServiceException("存在下级流程分类,不允许删除");
+        }
+        FlowDefinition definition = new FlowDefinition();
+        definition.setCategory(Convert.toStr(categoryId));
+        if (defService.exists(definition)) {
+            throw new ServiceException("流程分类存在流程定义,不允许删除");
+        }
+        baseMapper.deleteById(categoryId);
     }
 
     /**
-     * 工作流查询分类
-     *
-     * @return 分类树结构列表
+     * 流程设计器的分类下拉：ID 与上级 ID 为字符串
      */
     @Override
     public List<org.dromara.warm.flow.core.dto.Tree> queryCategory() {
-        List<FlowCategoryVo> list = this.queryList(new FlowCategoryBo());
-        return StreamUtils.toList(list, category -> new org.dromara.warm.flow.core.dto.Tree()
-            .setId(Convert.toStr(category.getCategoryId()))
-            .setName(category.getCategoryName())
-            .setParentId(Convert.toStr(category.getParentId()))
-        );
+        return queryList(new FlowCategoryBo()).stream()
+            .map(vo -> new org.dromara.warm.flow.core.dto.Tree(Convert.toStr(vo.getCategoryId()),
+                vo.getCategoryName(), Convert.toStr(vo.getParentId()), null))
+            .collect(Collectors.toList());
     }
 
     /**
-     * 校验流程分类名称是否唯一
-     *
-     * @param category 流程分类信息
-     * @return 结果
+     * 分类列表与统计共用的查询条件
      */
-    @Override
-    public boolean checkCategoryNameUnique(FlowCategoryBo category) {
-        boolean exist = categoryMapper.exists(QueryBuilder.lambda(FlowCategory.class)
-            .eq(FlowCategory::getCategoryName, category.getCategoryName())
-            .eq(FlowCategory::getParentId, category.getParentId())
-            .neIfPresent(FlowCategory::getCategoryId, category.getCategoryId())
-            .build());
-        return !exist;
-    }
-
-    /**
-     * 查询流程分类是否存在流程定义
-     *
-     * @param categoryId 流程分类ID
-     * @return 结果 true 存在 false 不存在
-     */
-    @Override
-    public boolean checkCategoryExistDefinition(Long categoryId) {
-        FlowDefinition definition = new FlowDefinition();
-        definition.setCategory(categoryId.toString());
-        return defService.exists(definition);
-    }
-
-    /**
-     * 是否存在流程分类子节点
-     *
-     * @param categoryId 流程分类ID
-     * @return 结果
-     */
-    @Override
-    public boolean hasChildByCategoryId(Long categoryId) {
-        return categoryMapper.exists(QueryBuilder.lambda(FlowCategory.class)
-            .eq(FlowCategory::getParentId, categoryId)
-            .build());
-    }
-
-    private LambdaQueryWrapper<FlowCategory> buildQueryWrapper(FlowCategoryBo bo) {
+    private LambdaQueryBuilder<FlowCategory> listQuery(FlowCategoryBo bo) {
         return QueryBuilder.lambda(FlowCategory.class)
             .eqIfPresent(FlowCategory::getCategoryId, bo.getCategoryId())
             .eqIfPresent(FlowCategory::getParentId, bo.getParentId())
             .likeIfText(FlowCategory::getCategoryName, bo.getCategoryName())
-            .orderByAsc(FlowCategory::getAncestors, FlowCategory::getParentId, FlowCategory::getOrderNum, FlowCategory::getCategoryId)
-            .build();
+            .orderByAsc(FlowCategory::getAncestors, FlowCategory::getParentId, FlowCategory::getOrderNum,
+                FlowCategory::getCategoryId);
     }
 
     /**
-     * 新增流程分类
-     *
-     * @param bo 流程分类
+     * 同一上级下是否已有同名分类
      */
-    @Override
-    public void insertByBo(FlowCategoryBo bo) {
-        checkNameUnique(bo, "新增");
-        FlowCategory info = categoryMapper.selectById(bo.getParentId());
-        if (ObjectUtil.isNull(info)) {
-            throw new ServiceException("父级流程分类不存在!");
-        }
-        FlowCategory category = BeanMapper.map(bo, FlowCategory.class);
-        category.setAncestors(info.getAncestors() + StringUtils.SEPARATOR + category.getParentId());
-        categoryMapper.insert(category);
+    private boolean existsSameName(String categoryName, Long parentId, Long categoryId) {
+        return baseMapper.exists(QueryBuilder.lambda(FlowCategory.class)
+            .eq(FlowCategory::getCategoryName, categoryName)
+            .eq(FlowCategory::getParentId, parentId)
+            .ne(categoryId != null, FlowCategory::getCategoryId, categoryId)
+            .build());
     }
 
     /**
-     * 修改流程分类
-     *
-     * @param bo 流程分类
+     * 祖级列表中是否包含某个分类 ID（判断新上级是否为本分类的下级，避免形成环）
      */
-    @CacheEvict(cacheNames = FlowConstant.FLOW_CATEGORY_NAME, key = "#bo.categoryId")
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void updateByBo(FlowCategoryBo bo) {
-        checkNameUnique(bo, "修改");
-        if (Objects.equals(bo.getParentId(), bo.getCategoryId())) {
-            throw new ServiceException("修改流程分类'" + bo.getCategoryName() + "'失败，上级流程分类不能是自己");
-        }
-        FlowCategory category = BeanMapper.map(bo, FlowCategory.class);
-        FlowCategory oldCategory = categoryMapper.selectById(category.getCategoryId());
-        if (ObjectUtil.isNull(oldCategory)) {
-            throw new ServiceException("流程分类不存在，无法修改");
-        }
-        if (oldCategory.getParentId() == 0L && category.getParentId() != 0L) {
-            throw new ServiceException("不允许修改顶级分类的父级节点");
-        }
-        if (!oldCategory.getParentId().equals(category.getParentId())) {
-            FlowCategory newParentCategory = categoryMapper.selectById(category.getParentId());
-            if (ObjectUtil.isNotNull(newParentCategory)) {
-                String newAncestors = newParentCategory.getAncestors() + StringUtils.SEPARATOR + newParentCategory.getCategoryId();
-                String oldAncestors = oldCategory.getAncestors();
-                category.setAncestors(newAncestors);
-                updateCategoryChildren(category.getCategoryId(), newAncestors, oldAncestors);
-            } else {
-                throw new ServiceException("父级流程分类不存在!");
+    private static boolean containsAncestor(String ancestors, Long categoryId) {
+        for (String ancestor : ancestors.split(",")) {
+            if (Objects.equals(Convert.toLong(ancestor), categoryId)) {
+                return true;
             }
-        } else {
-            category.setAncestors(oldCategory.getAncestors());
         }
-        categoryMapper.updateById(category);
-    }
-
-    private void checkNameUnique(FlowCategoryBo bo, String action) {
-        if (!checkCategoryNameUnique(bo)) {
-            throw new ServiceException(action + "流程分类'" + bo.getCategoryName() + "'失败，流程分类名称已存在");
-        }
+        return false;
     }
 
     /**
-     * 修改子元素关系
-     *
-     * @param categoryId   被修改的流程分类ID
-     * @param newAncestors 新的父ID集合
-     * @param oldAncestors 旧的父ID集合
+     * 换上级后同步全部下级的祖级：只替换开头的旧祖级（第一次出现）
      */
-    private void updateCategoryChildren(Long categoryId, String newAncestors, String oldAncestors) {
-        List<FlowCategory> children = categoryMapper.selectList(QueryBuilder.lambda(FlowCategory.class)
+    private void moveChildren(Long categoryId, String oldAncestors, String newAncestors) {
+        List<FlowCategory> children = baseMapper.selectList(QueryBuilder.lambda(FlowCategory.class)
             .findInSet(categoryId, "ancestors")
             .build());
-        List<FlowCategory> list = new ArrayList<>();
+        if (children.isEmpty()) {
+            return;
+        }
+        List<FlowCategory> changes = new ArrayList<>();
         for (FlowCategory child : children) {
-            FlowCategory category = new FlowCategory();
-            category.setCategoryId(child.getCategoryId());
-            category.setAncestors(child.getAncestors().replaceFirst(oldAncestors, newAncestors));
-            list.add(category);
+            FlowCategory change = new FlowCategory();
+            change.setCategoryId(child.getCategoryId());
+            change.setAncestors(replaceLeadingAncestors(child.getAncestors(), oldAncestors, newAncestors));
+            changes.add(change);
         }
-        if (CollUtil.isNotEmpty(list)) {
-            categoryMapper.updateById(list);
-        }
+        baseMapper.updateById(changes);
     }
 
     /**
-     * 删除流程分类信息
-     *
-     * @param categoryId 主键
+     * 把祖级中第一次出现的旧祖级替换为新祖级
      */
-    @CacheEvict(cacheNames = FlowConstant.FLOW_CATEGORY_NAME, key = "#categoryId")
-    @Override
-    public void deleteWithValidById(Long categoryId) {
-        if (FlowConstant.FLOW_CATEGORY_ID.equals(categoryId)) {
-            throw new ServiceException("默认流程分类,不允许删除");
+    private static String replaceLeadingAncestors(String ancestors, String oldAncestors, String newAncestors) {
+        int index = ancestors.indexOf(oldAncestors);
+        if (index < 0) {
+            return ancestors;
         }
-        if (hasChildByCategoryId(categoryId)) {
-            throw new ServiceException("存在下级流程分类,不允许删除");
-        }
-        if (checkCategoryExistDefinition(categoryId)) {
-            throw new ServiceException("流程分类存在流程定义,不允许删除");
-        }
-        categoryMapper.deleteById(categoryId);
+        return ancestors.substring(0, index) + newAncestors + ancestors.substring(index + oldAncestors.length());
     }
+
 }

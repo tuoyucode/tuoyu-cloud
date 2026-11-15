@@ -4,14 +4,11 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.Arrays;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
- * 消息类型枚举
+ * 流程消息类型，办理人办理时选择用哪些渠道通知
  *
- * @author may
+ * @author tuoyu
  */
 @Getter
 @AllArgsConstructor
@@ -32,21 +29,24 @@ public enum MessageTypeEnum {
      */
     SMS_MESSAGE("3", "短信");
 
+    /**
+     * 类型编码，办理时保存在流程变量中
+     */
     private final String code;
 
+    /**
+     * 类型描述
+     */
     private final String desc;
 
-    private static final Map<String, MessageTypeEnum> MESSAGE_TYPE_ENUM_MAP = Arrays.stream(values())
-        .collect(Collectors.toConcurrentMap(MessageTypeEnum::getCode, Function.identity()));
-
     /**
-     * 根据消息类型 code 获取 MessageTypeEnum
+     * 按编码查找消息类型
      *
-     * @param code 消息类型code
-     * @return MessageTypeEnum
+     * @param code 类型编码
+     * @return 对应的类型，没有时为 null
      */
     public static MessageTypeEnum getByCode(String code) {
-        return MESSAGE_TYPE_ENUM_MAP.getOrDefault(code, null);
+        return Arrays.stream(values()).filter(type -> type.getCode().equals(code)).findFirst().orElse(null);
     }
 
 }

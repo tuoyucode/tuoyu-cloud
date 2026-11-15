@@ -11,11 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-
 /**
- * 驳回参数请求
+ * 驳回任务请求对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class BackProcessBo implements Serializable {
@@ -24,13 +23,13 @@ public class BackProcessBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 任务ID
+     * 任务 ID
      */
     @NotNull(message = "任务ID不能为空", groups = OnCreate.class)
     private Long taskId;
 
     /**
-     * 附件id
+     * 附件 ID
      */
     private String fileId;
 
@@ -40,17 +39,17 @@ public class BackProcessBo implements Serializable {
     private List<String> messageType;
 
     /**
-     * 驳回的节点id(目前未使用，直接驳回到申请人)
+     * 退回到的节点编码
      */
     private String nodeCode;
 
     /**
-     * 办理意见
+     * 审批意见
      */
     private String message;
 
     /**
-     * 通知
+     * 消息通知内容
      */
     private String notice;
 
@@ -67,4 +66,5 @@ public class BackProcessBo implements Serializable {
         variables.entrySet().removeIf(entry -> Objects.isNull(entry.getValue()));
         return variables;
     }
+
 }

@@ -5,19 +5,17 @@ import org.tuoyu.system.api.domain.vo.RemoteUserVo;
 import java.util.List;
 
 /**
- * 流程设计器-获取办理人
+ * 流程办理人 服务层：解析设计器配置的办理人存储标识
  *
- * @author AprilWind
+ * @author tuoyu
  */
 public interface IFlwTaskAssigneeService {
 
     /**
-     * 批量解析多个存储标识符（storageIds），按类型分类并合并查询用户列表
-     * 输入格式支持多个以逗号分隔的标识（如 "user:123,role:456,789"）
-     * 会自动去重返回结果，非法格式的标识将被忽略
+     * 把办理人存储标识（用户、角色、部门、岗位、表达式）转换为其中的用户
      *
-     * @param storageIds 多个存储标识符字符串（逗号分隔）
-     * @return 合并后的用户列表，去重后返回，非法格式的标识将被跳过
+     * @param storageIds 逗号分隔的存储标识
+     * @return 用户列表（按用户去重），入参为空白或没有可识别的标识时为空列表
      */
     List<RemoteUserVo> fetchUsersByStorageIds(String storageIds);
 

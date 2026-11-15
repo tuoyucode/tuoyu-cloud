@@ -12,73 +12,64 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 流程spel表达式定义Service接口
+ * 流程表达式 服务层
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author tuoyu
  */
 public interface IFlwSpelService {
 
     /**
-     * 查询流程spel表达式定义
+     * 查询流程表达式详情
      *
-     * @param id 主键
-     * @return 流程spel表达式定义
+     * @param id 主键 ID
+     * @return 表达式视图，不存在时为 null
      */
     FlowSpelVo queryById(Long id);
 
     /**
-     * 分页查询流程spel表达式定义列表
+     * 分页查询流程表达式
      *
      * @param bo        查询条件
-     * @param pageParam 分页参数
-     * @return 流程spel表达式定义分页列表
+     * @param pageParam 分页
+     * @return 分页结果
      */
     PageResult<FlowSpelVo> queryPageList(FlowSpelBo bo, PageParam pageParam);
 
     /**
-     * 查询符合条件的流程spel表达式定义列表
+     * 新增流程表达式：表达式内容唯一
      *
-     * @param bo 查询条件
-     * @return 流程spel表达式定义列表
-     */
-    List<FlowSpelVo> queryList(FlowSpelBo bo);
-
-    /**
-     * 新增流程spel表达式定义：表达式重复时抛出业务异常
-     *
-     * @param bo 流程spel表达式定义
+     * @param bo 表达式信息
      */
     void insertByBo(FlowSpelBo bo);
 
     /**
-     * 修改流程spel表达式定义：表达式重复或记录不存在时抛出业务异常
+     * 修改流程表达式：表达式内容唯一
      *
-     * @param bo 流程spel表达式定义
+     * @param bo 表达式信息
      */
     void updateByBo(FlowSpelBo bo);
 
     /**
-     * 校验并批量删除流程spel表达式定义信息
+     * 批量删除流程表达式
      *
-     * @param ids     待删除的主键集合
-     * @param isValid 是否进行有效性校验
+     * @param ids     主键 ID
+     * @param isValid 保留参数，不影响行为
      */
     void deleteWithValidByIds(Collection<Long> ids, Boolean isValid);
 
     /**
-     * 查询spel并返回任务指派的列表，支持分页
+     * 流程设计器选择表达式作为办理人
      *
      * @param taskQuery 查询条件
-     * @return 办理人
+     * @return 分页的办理人列表（存储标识为表达式本身）
      */
     RemoteTaskAssigneeVo selectSpelByTaskAssigneeList(RemoteTaskAssigneeBo taskQuery);
 
     /**
-     * 根据视图 SpEL 表达式列表，查询对应的备注信息
+     * 按表达式查询备注（办理人回显）
      *
-     * @param viewSpels SpEL 表达式列表
-     * @return 映射表：key 为 SpEL 表达式，value 为对应备注；若为空则返回空 Map
+     * @param viewSpels 表达式列表
+     * @return 表达式到备注的映射，入参为空时为空 Map
      */
     Map<String, String> selectRemarksBySpels(List<String> viewSpels);
 

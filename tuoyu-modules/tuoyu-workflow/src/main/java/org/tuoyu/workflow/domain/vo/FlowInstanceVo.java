@@ -8,13 +8,16 @@ import org.tuoyu.workflow.common.constant.FlowConstant;
 import java.time.LocalDateTime;
 
 /**
- * 流程实例视图
+ * 流程实例视图对象。不实现序列化：实例的流程变量内容很大，不需要进入缓存或会话
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowInstanceVo {
 
+    /**
+     * 流程实例 ID
+     */
     private Long id;
 
     /**
@@ -28,47 +31,47 @@ public class FlowInstanceVo {
     private LocalDateTime updateTime;
 
     /**
-     * 删除标记
+     * 删除标志
      */
     private String delFlag;
 
     /**
-     * 对应flow_definition表的id
+     * 对应 flow_definition 的 id
      */
     private Long definitionId;
 
     /**
-     * 流程定义名称
+     * 流程名称
      */
     private String flowName;
 
     /**
-     * 流程定义编码
+     * 流程编码
      */
     private String flowCode;
 
     /**
-     * 业务id
+     * 业务 ID
      */
     private String businessId;
 
     /**
-     * 节点类型（0开始节点 1中间节点 2结束节点 3互斥网关 4并行网关）
+     * 节点类型
      */
     private Integer nodeType;
 
     /**
-     * 流程节点编码   每个流程的nodeCode是唯一的,即definitionId+nodeCode唯一,在数据库层面做了控制
+     * 开始节点编码
      */
     private String nodeCode;
 
     /**
-     * 流程节点名称
+     * 开始节点名称
      */
     private String nodeName;
 
     /**
-     * 流程变量
+     * 流程变量（JSON 字符串）
      */
     private String variable;
 
@@ -78,7 +81,7 @@ public class FlowInstanceVo {
     private String flowStatus;
 
     /**
-     * 流程状态
+     * 流程状态名称
      */
     private String flowStatusName;
 
@@ -98,38 +101,37 @@ public class FlowInstanceVo {
     private String formPath;
 
     /**
-     * 扩展字段，预留给业务系统使用
+     * 扩展属性
      */
     private String ext;
 
     /**
-     * 流程定义版本
+     * 流程版本
      */
     private String version;
 
     /**
-     * 创建者
+     * 发起人用户 ID
      */
     private String createBy;
 
     /**
-     * 申请人
+     * 发起人昵称
      */
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "createBy")
     private String createByName;
 
     /**
-     * 流程分类id
+     * 流程类别 ID（字符串）
      */
     private String category;
 
     /**
-     * 流程分类名称
+     * 流程类别名称
      */
     @Translation(type = FlowConstant.CATEGORY_ID_TO_NAME, mapper = "category")
     private String categoryName;
 
-    //业务扩展信息开始
     /**
      * 业务编码
      */
@@ -139,6 +141,5 @@ public class FlowInstanceVo {
      * 业务标题
      */
     private String businessTitle;
-    //业务扩展信息结束
 
 }

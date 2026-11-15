@@ -14,10 +14,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 流程分类业务对象 wf_category
+ * 流程分类请求对象
  *
- * @author may
- * @date 2023-06-27
+ * @author tuoyu
  */
 @Data
 @AutoMapper(target = FlowCategory.class, reverseConvertGenerate = false)
@@ -27,13 +26,13 @@ public class FlowCategoryBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 流程分类ID
+     * 流程分类 ID
      */
     @NotNull(message = "流程分类ID不能为空", groups = {OnUpdate.class})
     private Long categoryId;
 
     /**
-     * 父流程分类id
+     * 父流程分类 ID
      */
     @NotNull(message = "父流程分类id不能为空", groups = {OnCreate.class, OnUpdate.class})
     private Long parentId;

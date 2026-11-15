@@ -9,7 +9,7 @@ import java.io.Serializable;
 /**
  * 终止任务请求对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowTerminationBo implements Serializable {
@@ -18,13 +18,14 @@ public class FlowTerminationBo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 任务id
+     * 任务 ID
      */
     @NotNull(message = "任务id为空")
     private Long taskId;
 
     /**
-     * 审批意见
+     * 终止原因
      */
     private String comment;
+
 }

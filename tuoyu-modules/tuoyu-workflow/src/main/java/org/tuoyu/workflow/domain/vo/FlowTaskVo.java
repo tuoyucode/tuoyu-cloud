@@ -1,9 +1,9 @@
 package org.tuoyu.workflow.domain.vo;
 
 import lombok.Data;
+import org.dromara.warm.flow.core.entity.User;
 import org.tuoyu.common.translation.annotation.Translation;
 import org.tuoyu.common.translation.constant.TransConstant;
-import org.dromara.warm.flow.core.entity.User;
 import org.tuoyu.workflow.common.constant.FlowConstant;
 
 import java.io.Serial;
@@ -13,9 +13,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 任务视图
+ * 待办任务视图对象
  *
- * @author may
+ * @author tuoyu
  */
 @Data
 public class FlowTaskVo implements Serializable {
@@ -23,6 +23,9 @@ public class FlowTaskVo implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /**
+     * 任务 ID
+     */
     private Long id;
 
     /**
@@ -36,27 +39,27 @@ public class FlowTaskVo implements Serializable {
     private LocalDateTime updateTime;
 
     /**
-     * 删除标记
+     * 删除标志
      */
     private String delFlag;
 
     /**
-     * 对应flow_definition表的id
+     * 对应 flow_definition 的 id
      */
     private Long definitionId;
 
     /**
-     * 流程实例表id
+     * 对应 flow_instance 的 id
      */
     private Long instanceId;
 
     /**
-     * 流程定义名称
+     * 流程名称
      */
     private String flowName;
 
     /**
-     * 业务id
+     * 业务 ID
      */
     private String businessId;
 
@@ -71,17 +74,17 @@ public class FlowTaskVo implements Serializable {
     private String nodeName;
 
     /**
-     * 节点类型（0开始节点 1中间节点 2结束节点 3互斥网关 4并行网关）
+     * 节点类型
      */
     private Integer nodeType;
 
     /**
-     * 权限标识 permissionFlag的list形式
+     * 办理人存储标识
      */
     private List<String> permissionList;
 
     /**
-     * 流程用户列表
+     * 任务关联的办理人
      */
     private List<User> userList;
 
@@ -91,17 +94,17 @@ public class FlowTaskVo implements Serializable {
     private String formCustom;
 
     /**
-     * 审批表单
+     * 审批表单路径
      */
     private String formPath;
 
     /**
-     * 流程定义编码
+     * 流程编码
      */
     private String flowCode;
 
     /**
-     * 流程版本号
+     * 流程版本
      */
     private String version;
 
@@ -111,61 +114,61 @@ public class FlowTaskVo implements Serializable {
     private String flowStatus;
 
     /**
-     * 流程分类id
+     * 流程类别 ID（字符串）
      */
     private String category;
 
     /**
-     * 流程分类名称
+     * 流程类别名称
      */
     @Translation(type = FlowConstant.CATEGORY_ID_TO_NAME, mapper = "category")
     private String categoryName;
 
     /**
-     * 流程状态
+     * 流程状态名称
      */
     @Translation(type = TransConstant.DICT_TYPE_TO_LABEL, mapper = "flowStatus", other = "wf_business_status")
     private String flowStatusName;
 
     /**
-     * 办理人类型
+     * 办理人类型（flow_user.type）
      */
     private String type;
 
     /**
-     * 办理人ids
+     * 办理人用户 ID，逗号分隔
      */
     private String assigneeIds;
 
     /**
-     * 办理人名称
+     * 办理人昵称
      */
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "assigneeIds")
     private String assigneeNames;
 
     /**
-     * 抄送人id
+     * 当前任务的处理人
      */
     private String processedBy;
 
     /**
-     * 抄送人名称
+     * 当前任务处理人的昵称
      */
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "processedBy")
     private String processedByName;
 
     /**
-     * 流程签署比例值 大于0为票签，会签
+     * 会签、票签的通过比例
      */
     private String nodeRatio;
 
     /**
-     * 申请人id
+     * 创建者用户 ID
      */
     private String createBy;
 
     /**
-     * 申请人名称
+     * 创建者昵称
      */
     @Translation(type = TransConstant.USER_ID_TO_NICKNAME, mapper = "createBy")
     private String createByName;
@@ -176,25 +179,20 @@ public class FlowTaskVo implements Serializable {
     private Boolean applyNode;
 
     /**
-     * 按钮权限
+     * 节点按钮权限
      */
     private List<ButtonPermissionVo> buttonList;
 
     /**
-     * 抄送对象 ID 集合
-     * <p>
-     * 根据扩展属性中 CopySettingEnum 类型的数据生成，存储需要抄送的对象 ID
+     * 抄送人列表
      */
     private List<FlowCopyVo> copyList;
 
     /**
-     * 自定义参数 Map
-     * <p>
-     * 根据扩展属性中 VariablesEnum 类型的数据生成，存储 key=value 格式的自定义参数
+     * 节点自定义参数
      */
     private Map<String, String> varList;
 
-    //业务扩展信息开始
     /**
      * 业务编码
      */
@@ -204,6 +202,5 @@ public class FlowTaskVo implements Serializable {
      * 业务标题
      */
     private String businessTitle;
-    //业务扩展信息结束
 
 }

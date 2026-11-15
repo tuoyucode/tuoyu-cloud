@@ -12,12 +12,10 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-
 /**
- * 流程spel表达式定义视图对象 flow_spel
+ * 流程表达式视图对象
  *
- * @author Michelle.Chung
- * @date 2025-07-04
+ * @author tuoyu
  */
 @Data
 @ExcelIgnoreUnannotated
@@ -28,7 +26,7 @@ public class FlowSpelVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 主键id
+     * 主键 ID
      */
     @ExcelProperty(value = "主键id")
     private Long id;
@@ -52,7 +50,7 @@ public class FlowSpelVo implements Serializable {
     private String methodParams;
 
     /**
-     * 预览spel值
+     * 预览 SpEL 值
      */
     @ExcelProperty(value = "预览spel值")
     private String viewSpel;
