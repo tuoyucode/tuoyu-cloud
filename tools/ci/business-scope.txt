@@ -7,6 +7,9 @@
 
 # 业务模块的源码、文档、迁移脚本都在这个目录下
 business: tuoyu-business/
+business: deploy/config/nacos/tuoyu-edu.yml
+business: deploy/sql/tuoyu-edu.sql
+business: deploy/sql/postgres/postgres_tuoyu_edu.sql
 
 # 制造执行（MES）放在业务目录以外的文件
 business: deploy/config/nacos/tuoyu-mes.yml
@@ -29,6 +32,7 @@ integration: .github/workflows/ci.yml
 
 # 部署：数据源、网关路由、compose 与建库脚本
 integration: deploy/config/nacos/datasource.yml
+integration: deploy/config/nacos/application-common.yml
 integration: deploy/config/nacos/tuoyu-gateway.yml
 integration: deploy/docker/compose-full.yml
 integration: deploy/docker/README.md

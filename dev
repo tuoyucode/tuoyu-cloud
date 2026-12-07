@@ -36,8 +36,9 @@ TuoYu-Cloud 一键开发环境
                            没有 Docker 时检查本机的 MySQL、Redis、Nacos 能否连接，并给出提示
   down [参数]            停止并删除 compose 启动的容器（保留数据卷；加 -v 同时删除数据卷）
   status                 查看 .env、JDK、Maven、Docker，以及中间件与各服务端口的状态
-  monolith [--no-build] [程序参数...]
-                         构建并启动单体（需要 JDK 21；构建会运行测试）。--no-build：已有 jar 时跳过构建
+  monolith [--no-build] [--no-job] [程序参数...]
+                         构建并启动单体（需要 JDK 21；构建会运行测试）。--no-build：已有 jar 时跳过构建；
+                         --no-job：不连接 SnailJob 服务端（本地不用定时任务时避免执行器持续注册失败）
   nacos-import [参数]    把 deploy/config/nacos 下的配置导入 Nacos，默认只预览；
                            --apply 导入，--apply --overwrite 覆盖内容不同的已有配置
   compose <core|full|monolith|extras> [docker compose 参数...]
@@ -180,6 +181,7 @@ db_port() {
 redis_host() { local v; v=$(env_value TUOYU_REDIS_HOST); printf '%s' "${v:-localhost}"; }
 redis_port() { local v; v=$(env_value TUOYU_REDIS_PORT); printf '%s' "${v:-6379}"; }
 nacos_server() { local v; v=$(env_value TUOYU_NACOS_SERVER); v=${v#http://}; printf '%s' "${v:-127.0.0.1:8848}"; }
+snailjob_host() { local v; v=$(env_value TUOYU_SNAILJOB_SERVER_HOST); printf '%s' "${v:-127.0.0.1}"; }
 
 # 检查数据库，返回 0 表示可连接
 check_db() {
@@ -355,8 +357,14 @@ cmd_status() {
 }
 
 cmd_monolith() {
-  local build=1 java mvn
-  if [ "${1:-}" = "--no-build" ]; then build=0; shift; fi
+  local build=1 no_job=0 java mvn host
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --no-build) build=0; shift ;;
+      --no-job) no_job=1; shift ;;
+      *) break ;;
+    esac
+  done
   [ -f "$MONOLITH_MODULE/pom.xml" ] || fail "找不到单体启动器模块 $MONOLITH_MODULE"
   [ -f .env ] || { info "未找到 .env，先生成："; cmd_env || return 1; info ""; }
   java=$(require_java 21)
@@ -367,6 +375,16 @@ cmd_monolith() {
   fi
   info ""
   info "启动单体：http://localhost:8081（配置读取 deploy/config/nacos，地址与口令来自 .env；Ctrl+C 停止）"
+  if [ "$no_job" = 1 ]; then
+    info "定时任务已按 --no-job 关闭（不连接 SnailJob 服务端）"
+    set -- "$@" "--snail-job.enabled=false"
+  else
+    host=$(snailjob_host)
+    # 单体按地址直连 SnailJob 服务端，gRPC 端口默认 17888（与 tuoyu-job.yml 相同）
+    if ! tcp_open "$host" 17888; then
+      info "提示：SnailJob 服务端（$host:17888）未启动，单体的定时任务执行器会持续报注册失败；本地不用定时任务时加 --no-job 关闭"
+    fi
+  fi
   exec "$java" -jar "$MONOLITH_JAR" "$@"
 }
 
