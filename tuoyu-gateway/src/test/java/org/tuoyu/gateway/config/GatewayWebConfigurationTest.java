@@ -50,6 +50,8 @@ class GatewayWebConfigurationTest {
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
         .withUserConfiguration(GatewayWebConfiguration.class)
         .withBean(RequestAuthenticator.class, () -> authenticator)
+        .withBean("authDomainRegistry", org.tuoyu.common.satoken.domain.AuthDomainRegistry.class,
+            org.tuoyu.common.satoken.domain.AuthDomainRegistry::new)
         .withPropertyValues(
             "spring.cloud.nacos.discovery.metadata.username=" + USERNAME,
             "spring.cloud.nacos.discovery.metadata.userpassword=" + PASSWORD,
@@ -130,7 +132,7 @@ class GatewayWebConfigurationTest {
             MockFilterChain chain = new MockFilterChain();
             registration.getFilter().doFilter(request, response, chain);
 
-            verify(authenticator).authenticate(request, "/system/user/list");
+            verify(authenticator).authenticate(request, "/system/user/list", null, false);
             assertThat(chain.getRequest()).isSameAs(request);
         });
     }
@@ -166,6 +168,8 @@ class GatewayWebConfigurationTest {
         new WebApplicationContextRunner()
             .withUserConfiguration(GatewayWebConfiguration.class)
             .withBean(RequestAuthenticator.class, () -> authenticator)
+            .withBean("authDomainRegistry", org.tuoyu.common.satoken.domain.AuthDomainRegistry.class,
+                org.tuoyu.common.satoken.domain.AuthDomainRegistry::new)
             .run(context -> assertThat(context.getBean(GatewayRequestLogProperties.class).isRequestLog()).isFalse());
     }
 

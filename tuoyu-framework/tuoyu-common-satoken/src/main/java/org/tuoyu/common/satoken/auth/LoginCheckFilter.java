@@ -9,20 +9,25 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.tuoyu.common.core.constant.HeaderNames;
+import org.tuoyu.common.satoken.domain.AuthDomainContext;
+import org.tuoyu.common.satoken.domain.AuthDomainRegistry;
 import org.tuoyu.common.satoken.handler.AuthErrors;
 
 import java.io.IOException;
 import java.util.function.Supplier;
 
 /**
- * 请求的登录校验，网关与各服务共用，由 {@link RequestAuthenticator} 按完整路径判断白名单、登录与客户端规则。
+ * 请求的登录校验，网关与各服务共用，由 {@link RequestAuthenticator} 按完整路径解析登录域并校验。
  * <ul>
  *     <li>网关：请求路径就是完整路径；客户端带来的 {@code X-Forwarded-Prefix} 与 same-token 不影响结果。</li>
- *     <li>服务：开启 same-token 校验时（请求经过网关）先校验 same-token，通过后按网关写入的前缀还原完整路径；
- *     未开启时（单体，没有网关）不采信前缀头，请求路径就是完整路径，伪造的前缀头不能把受保护的路径拼成白名单中的路径。</li>
+ *     <li>服务：开启 same-token 校验时（请求经过网关）先校验 same-token，通过后按网关写入的前缀还原完整路径，
+ *     并比对网关带来的登录域声明摘要（{@value HeaderNames#AUTH_DOMAIN_DIGEST}）；未开启时（单体，没有网关）
+ *     不采信前缀头，请求路径就是完整路径，伪造的前缀头不能把受保护的路径拼成白名单中的路径。</li>
  * </ul>
  * actuator（由 Basic 认证保护）、{@code /error} 与 {@code /favicon.ico} 不校验。校验失败时不再继续处理，
  * 按 {@link AuthErrors} 返回 401 / 403 与 JSON 响应体；继续处理之后抛出的异常原样抛出。
+ * 请求结束后清理登录域上下文（{@link AuthDomainContext}），异常与正常结束都清理。
  *
  * @author tuoyu
  */
@@ -33,12 +38,15 @@ public final class LoginCheckFilter extends OncePerRequestFilter {
 
     private final RequestAuthenticator authenticator;
 
+    private final AuthDomainRegistry domains;
+
     private final Supplier<String> traceId;
 
     private final boolean gateway;
 
-    private LoginCheckFilter(RequestAuthenticator authenticator, Supplier<String> traceId, boolean gateway) {
+    private LoginCheckFilter(RequestAuthenticator authenticator, AuthDomainRegistry domains, Supplier<String> traceId, boolean gateway) {
         this.authenticator = authenticator;
+        this.domains = domains;
         this.traceId = traceId;
         this.gateway = gateway;
     }
@@ -49,7 +57,7 @@ public final class LoginCheckFilter extends OncePerRequestFilter {
      * @return 网关使用的过滤器：按请求路径校验
      */
     public static LoginCheckFilter forGateway(RequestAuthenticator authenticator, Supplier<String> traceId) {
-        return new LoginCheckFilter(authenticator, traceId, true);
+        return new LoginCheckFilter(authenticator, null, traceId, true);
     }
 
     /**
@@ -58,7 +66,14 @@ public final class LoginCheckFilter extends OncePerRequestFilter {
      * @return 服务使用的过滤器：先校验 same-token，再按网关前缀还原完整路径
      */
     public static LoginCheckFilter forService(RequestAuthenticator authenticator, Supplier<String> traceId) {
-        return new LoginCheckFilter(authenticator, traceId, false);
+        return new LoginCheckFilter(authenticator, null, traceId, false);
+    }
+
+    /**
+     * @param domains 登录域声明；不为 null 时与网关带来的声明摘要比对，不一致时拒绝其他登录域的请求
+     */
+    public static LoginCheckFilter forService(RequestAuthenticator authenticator, AuthDomainRegistry domains, Supplier<String> traceId) {
+        return new LoginCheckFilter(authenticator, domains, traceId, false);
     }
 
     @Override
@@ -70,13 +85,32 @@ public final class LoginCheckFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
         throws ServletException, IOException {
         try {
-            authenticator.authenticate(request, gateway ? request.getRequestURI() : servicePath(request));
-        } catch (RuntimeException e) {
-            reject(request, response, e);
-            return;
+            try {
+                String path;
+                String gatewayDigestHeader = null;
+                boolean compareDigest = false;
+                if (gateway) {
+                    path = request.getRequestURI();
+                } else {
+                    path = servicePath(request);
+                    // 摘要只在请求确实来自网关（same-token 校验开启）时交给校验器比对：
+                    // 单体不经过网关，这个头来自客户端，不能作为比对依据。比对按请求所属的域进行，
+                    // 网关多带的、本服务没有的域不影响其他域（由校验器解析）
+                    if (domains != null && Boolean.TRUE.equals(SaManager.getConfig().getCheckSameToken())) {
+                        gatewayDigestHeader = request.getHeader(HeaderNames.AUTH_DOMAIN_DIGEST);
+                        compareDigest = true;
+                    }
+                }
+                authenticator.authenticate(request, path, gatewayDigestHeader, compareDigest);
+            } catch (RuntimeException e) {
+                reject(request, response, e);
+                return;
+            }
+            response.setContentType(JSON_UTF8);
+            chain.doFilter(request, response);
+        } finally {
+            AuthDomainContext.clear();
         }
-        response.setContentType(JSON_UTF8);
-        chain.doFilter(request, response);
     }
 
     /**

@@ -22,7 +22,8 @@ class DownstreamHeadersFilterTest {
 
     private final boolean originalCheckSameToken = SaManager.getConfig().getCheckSameToken();
 
-    private final DownstreamHeadersFilter filter = new DownstreamHeadersFilter();
+    private final DownstreamHeadersFilter filter =
+        new DownstreamHeadersFilter(new org.tuoyu.common.satoken.domain.AuthDomainRegistry());
 
     @BeforeEach
     void setUp() {

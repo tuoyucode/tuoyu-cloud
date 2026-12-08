@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,7 +30,7 @@ import java.util.regex.Pattern;
  * 启动自检的各项检查。全部为无状态的纯函数，便于单元测试，也供 CI 校验仓库内的配置文件。
  * <ul>
  *     <li>C1、C2：任何环境都会执行，未通过即拒绝启动；</li>
- *     <li>P1 ~ P9：生产环境检查，生产环境未通过即拒绝启动，开发环境只输出警告。</li>
+ *     <li>P1 ~ P10：生产环境检查，生产环境未通过即拒绝启动，开发环境只输出警告。</li>
  * </ul>
  * 除 P6 需要请求一次 Nacos 外，其余检查只读取配置。
  *
@@ -48,6 +49,7 @@ public final class SelfChecks {
     public static final String P7 = "P7";
     public static final String P8 = "P8";
     public static final String P9 = "P9";
+    public static final String P10 = "P10";
 
     /**
      * 全部检查项及其通过时的说明，按展示顺序排列
@@ -72,6 +74,7 @@ public final class SelfChecks {
         titles.put(P7, "登录图形验证码已开启");
         titles.put(P8, "密码哈希（BCrypt）强度不低于 " + MIN_BCRYPT_COST);
         titles.put(P9, "未开启完整 SQL 日志（不输出参数值）");
+        titles.put(P10, "运行时区与预期一致（" + EXPECTED_TIMEZONE + "）");
         return Collections.unmodifiableMap(titles);
     }
 
@@ -103,6 +106,14 @@ public final class SelfChecks {
      * 完整 SQL 日志开关（tuoyu-common-mybatis），开启后会输出每条 SQL 的参数值
      */
     static final String SQL_LOG_ENABLED_KEY = "mybatis-plus.sql-log.enabled";
+
+    /**
+     * 预期的运行时区（配置键 {@code tuoyu.timezone.expected}）。框架的时间处理依赖 JVM 默认时区，
+     * 与数据库会话时区必须一致，否则保存与展示的时间漂移
+     */
+    public static final String TIMEZONE_KEY = "tuoyu.timezone.expected";
+
+    public static final String EXPECTED_TIMEZONE = "Asia/Shanghai";
 
     /**
      * 只扫描配置类属性源；系统属性、环境变量、.env 中保存的是变量的实际值，不需要检查占位符
@@ -152,7 +163,7 @@ public final class SelfChecks {
     }
 
     /**
-     * 只读取配置的生产环境检查：P1 ~ P5、P7 ~ P9（P6 需要请求 Nacos，见 {@link #nacosProbeTarget} 与 {@link #checkNacosAuth}）
+     * 只读取配置的生产环境检查：P1 ~ P5、P7 ~ P10（P6 需要请求 Nacos，见 {@link #nacosProbeTarget} 与 {@link #checkNacosAuth}）
      *
      * @param springDocPresent 类路径中是否存在 springdoc（不存在时 P4 无意义）
      */
@@ -169,6 +180,7 @@ public final class SelfChecks {
         checkCaptchaEnabled(environment).ifPresent(problems::add);
         checkBcryptCost(environment).ifPresent(problems::add);
         checkSqlLog(environment).ifPresent(problems::add);
+        checkTimezone(environment).ifPresent(problems::add);
         return problems;
     }
 
@@ -383,6 +395,22 @@ public final class SelfChecks {
         return Optional.of(new SelfCheckProblem(P9, "开启了完整 SQL 日志，参数值（含密码哈希、手机号等）会写进日志",
             List.of(SQL_LOG_ENABLED_KEY + "=true"),
             "删除 TUOYU_SQL_LOG_ENABLED，或设置为 false"));
+    }
+
+    /**
+     * P10：运行时区与预期不一致。框架的时间处理依赖 JVM 默认时区（JSON 序列化、审计字段填充），
+     * 与数据库会话时区不一致时，保存与展示的时间会漂移
+     */
+    static Optional<SelfCheckProblem> checkTimezone(PropertyResolver environment) {
+        String expected = environment.getProperty(TIMEZONE_KEY, EXPECTED_TIMEZONE);
+        String actual = TimeZone.getDefault().getID();
+        if (expected.equals(actual)) {
+            return Optional.empty();
+        }
+        return Optional.of(new SelfCheckProblem(P10, "运行时区与预期不一致",
+            List.of("预期 " + expected + "，实际 " + actual),
+            "以 -Duser.timezone=" + expected + " 启动，或在镜像与运行环境中设置 TZ=" + expected
+                + "；部署在其他时区时同步修改 " + TIMEZONE_KEY + " 与数据库会话时区"));
     }
 
     /**

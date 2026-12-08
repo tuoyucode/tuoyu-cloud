@@ -139,6 +139,13 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>${spring-boot.version}</version>
+                <configuration>
+                    <!-- 登录域声明在构建期从业务模块的 jar 抽取为资源，业务实现本身不进入网关 -->
+                    <excludes>
+                        <exclude><groupId>org.tuoyu</groupId><artifactId>tuoyu-mes</artifactId></exclude>
+                        <exclude><groupId>org.tuoyu</groupId><artifactId>tuoyu-mall-server</artifactId></exclude>
+                    </excludes>
+                </configuration>
                 <executions>
                     <execution>
                         <goals>
@@ -149,5 +156,146 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+            按启用的业务模块构建网关：业务模块（例如商城）在 jar 中声明其他登录域的路由
+            （META-INF/tuoyu/auth-domains），网关需要在请求转发时按声明校验各域的令牌，
+            但不能依赖业务模块的类。这里的处理是构建期从业务模块的 jar 中只抽取声明资源打进网关，
+            业务依赖为 provided（repackage 不带它），业务类不进入网关。
+            部署时网关要与业务模块按相同的 profile 构建，声明摘要不一致时服务端会拒绝其他登录域的请求。
+            dev 分支没有业务模块，这些 profile 激活会失败，默认构建与默认镜像不激活它们。
+        -->
+        <profile>
+            <id>mes</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.tuoyu</groupId>
+                    <artifactId>tuoyu-mes</artifactId>
+                    <version>${revision}</version>
+                    <!-- 只取业务 jar 本身（声明资源在构建期抽取），传递依赖不进入网关 -->
+                    <exclusions>
+                        <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+                    </exclusions>
+                    <scope>provided</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>unpack-auth-domains-mes</id>
+                                <phase>generate-resources</phase>
+                                <goals>
+                                    <goal>unpack</goal>
+                                </goals>
+                                <configuration>
+                                    <artifactItems>
+                                        <artifactItem>
+                                            <groupId>org.tuoyu</groupId>
+                                            <artifactId>tuoyu-mes</artifactId>
+                                            <version>${revision}</version>
+                                            <includes>META-INF/tuoyu/auth-domains/**</includes>
+                                        </artifactItem>
+                                    </artifactItems>
+                                    <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>mall</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.tuoyu</groupId>
+                    <artifactId>tuoyu-mall-server</artifactId>
+                    <version>${revision}</version>
+                    <!-- 只取业务 jar 本身（声明资源在构建期抽取），传递依赖不进入网关 -->
+                    <exclusions>
+                        <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+                    </exclusions>
+                    <scope>provided</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>unpack-auth-domains-mall</id>
+                                <phase>generate-resources</phase>
+                                <goals>
+                                    <goal>unpack</goal>
+                                </goals>
+                                <configuration>
+                                    <artifactItems>
+                                        <artifactItem>
+                                            <groupId>org.tuoyu</groupId>
+                                            <artifactId>tuoyu-mall-server</artifactId>
+                                            <version>${revision}</version>
+                                            <includes>META-INF/tuoyu/auth-domains/**</includes>
+                                        </artifactItem>
+                                    </artifactItems>
+                                    <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <!-- 商城模块落地前，business 只对齐 MES；mall 由它自己的 profile 单独启用 -->
+            <id>business</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.tuoyu</groupId>
+                    <artifactId>tuoyu-mes</artifactId>
+                    <version>${revision}</version>
+                    <!-- 只取业务 jar 本身（声明资源在构建期抽取），传递依赖不进入网关 -->
+                    <exclusions>
+                        <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>
+                    </exclusions>
+                    <scope>provided</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>unpack-auth-domains-business</id>
+                                <phase>generate-resources</phase>
+                                <goals>
+                                    <goal>unpack</goal>
+                                </goals>
+                                <configuration>
+                                    <artifactItems>
+                                        <artifactItem>
+                                            <groupId>org.tuoyu</groupId>
+                                            <artifactId>tuoyu-mes</artifactId>
+                                            <version>${revision}</version>
+                                            <includes>META-INF/tuoyu/auth-domains/**</includes>
+                                        </artifactItem>
+                                    </artifactItems>
+                                    <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>

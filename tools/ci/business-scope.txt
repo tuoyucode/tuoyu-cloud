@@ -11,6 +11,13 @@ business: deploy/config/nacos/tuoyu-edu.yml
 business: deploy/sql/tuoyu-edu.sql
 business: deploy/sql/postgres/postgres_tuoyu_edu.sql
 
+# 商城（tuoyu-business/tuoyu-mall）放在业务目录以外的文件
+business: deploy/config/nacos/tuoyu-mall.yml
+business: deploy/sql/tuoyu-mall.sql
+business: deploy/sql/postgres/postgres_tuoyu_mall.sql
+business: .run/tuoyu-mall.run.xml
+business: tuoyu-e2e/src/test/java/org/tuoyu/e2e/MallFlowIT.java
+
 # 制造执行（MES）放在业务目录以外的文件
 business: deploy/config/nacos/tuoyu-mes.yml
 business: deploy/sql/tuoyu-mes.sql
@@ -22,6 +29,8 @@ business: tuoyu-e2e/src/test/java/org/tuoyu/e2e/MesFlowIT.java
 integration: pom.xml
 integration: tuoyu-boot/tuoyu-boot-all/pom.xml
 integration: tuoyu-architecture/pom.xml
+# 网关在构建期从业务模块的 jar 抽取登录域声明（按启用的 profile）
+integration: tuoyu-gateway/pom.xml
 
 # 守护测试中登记业务模块：依赖规则、迁移脚本（接口的 URL 前缀由守护测试读取单体接入声明，不用登记）
 integration: tuoyu-architecture/src/test/java/org/tuoyu/architecture/ArchitectureTest.java

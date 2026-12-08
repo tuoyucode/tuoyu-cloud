@@ -1,0 +1,6 @@
+# 测试用的登录域声明：证明其他登录域（例如消费者域）与后台域的校验互相隔离
+type: sample-member
+paths:
+  - /sample-member/**
+ignores:
+  - /sample-member/sessions/**

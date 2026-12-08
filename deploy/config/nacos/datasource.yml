@@ -16,9 +16,9 @@ datasource:
     postgresql:
       driver-class-name: org.postgresql.Driver
       url-prefix: jdbc:postgresql://${TUOYU_DB_HOST:localhost}:${TUOYU_DB_PORT:5432}/
-      # reWriteBatchedInserts=true 批量插入优化
-      url-params: "?reWriteBatchedInserts=true"
-      workflow-url-params: "?reWriteBatchedInserts=true"
+      # reWriteBatchedInserts=true 批量插入优化；options 把会话时区固定为北京时间（与 MySQL 的 serverTimezone、JVM 默认时区一致）
+      url-params: "?reWriteBatchedInserts=true&options=-c%20TimeZone%3DAsia%2FShanghai"
+      workflow-url-params: "?reWriteBatchedInserts=true&options=-c%20TimeZone%3DAsia%2FShanghai"
   system-master:
     url: ${datasource.dialect.${datasource.db-type}.url-prefix}tuoyu-cloud${datasource.dialect.${datasource.db-type}.url-params}
     username: ${TUOYU_DB_USERNAME:root}

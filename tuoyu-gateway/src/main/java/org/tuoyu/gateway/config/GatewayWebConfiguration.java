@@ -16,6 +16,7 @@ import org.tuoyu.common.observability.trace.TraceContext;
 import org.tuoyu.common.satoken.auth.ActuatorBasicAuthFilter;
 import org.tuoyu.common.satoken.auth.LoginCheckFilter;
 import org.tuoyu.common.satoken.auth.RequestAuthenticator;
+import org.tuoyu.common.satoken.domain.AuthDomainRegistry;
 import org.tuoyu.gateway.config.properties.GatewayRequestLogProperties;
 import org.tuoyu.gateway.filter.DownstreamHeadersFilter;
 import org.tuoyu.gateway.filter.RequestLogFilter;
@@ -125,8 +126,8 @@ public class GatewayWebConfiguration {
     }
 
     @Bean
-    public DownstreamHeadersFilter downstreamHeadersFilter() {
-        return new DownstreamHeadersFilter();
+    public DownstreamHeadersFilter downstreamHeadersFilter(AuthDomainRegistry domains) {
+        return new DownstreamHeadersFilter(domains);
     }
 
 }

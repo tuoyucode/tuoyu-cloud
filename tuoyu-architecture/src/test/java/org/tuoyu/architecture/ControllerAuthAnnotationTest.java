@@ -133,6 +133,23 @@ class ControllerAuthAnnotationTest {
      */
     private static Map<String, String> modulePrefixes;
 
+    /**
+     * 其他登录域的声明（各模块 META-INF/tuoyu/auth-domains/*.yml）：type → 声明。没有业务模块声明其他域时为空
+     */
+    private static Map<String, AuthDomain> authDomains = Map.of();
+
+    /**
+     * 一个其他登录域的声明（登录域核对用）
+     *
+     * @param type    域标识（Sa-Token 注解的 type 属性）
+     * @param paths   属于该域的路径（精确路径或以 /** 结尾）
+     * @param ignores 该域内免登录的路径
+     */
+    private record AuthDomain(String type, List<String> paths, List<String> ignores) {
+
+        static final String DEFAULT_TYPE = "login";
+    }
+
     @BeforeAll
     static void importClasses() throws IOException {
         Path root = Path.of(System.getProperty("user.dir")).toAbsolutePath();
@@ -144,7 +161,8 @@ class ControllerAuthAnnotationTest {
         // 只有业务分支上才有 tuoyu-business/pom.xml；从业务分支切回框架分支后残留的编译产物不读取
         boolean businessBranch = Files.isRegularFile(root.resolve("tuoyu-business/pom.xml"));
         List<Path> outputs;
-        try (Stream<Path> dirs = Files.walk(root, 4)) {
+        // 递归查找：业务模块可以有多级子模块（例如 tuoyu-business/tuoyu-mall/mall-server）
+        try (Stream<Path> dirs = Files.walk(root)) {
             outputs = dirs.filter(p -> p.endsWith(Path.of("target", "classes")) && Files.isDirectory(p))
                 .filter(p -> !p.toString().contains("tuoyu-extensions") && !p.toString().contains("tuoyu-architecture"))
                 .filter(p -> businessBranch || !p.toString().contains("tuoyu-business"))
@@ -159,6 +177,7 @@ class ControllerAuthAnnotationTest {
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPaths(outputs);
         whitelist = readWhitelist(root.resolve(Path.of("deploy", "config", "nacos", "application-common.yml")));
+        authDomains = readAuthDomains();
     }
 
     @Test
@@ -197,6 +216,10 @@ class ControllerAuthAnnotationTest {
                     continue;
                 }
                 for (String path : paths.get()) {
+                    // 其他登录域的免登录由域声明的 ignores 管理（见 domainHandlersMatchDeclarations），不走后台白名单
+                    if (domainOf(path) != null) {
+                        continue;
+                    }
                     boolean whitelisted = whitelist.stream().anyMatch(pattern -> antMatch(pattern, path));
                     if (ignored && !whitelisted) {
                         violations.add(describe(method) + "（" + path + "）标注了 @SaIgnore，但不在免登录白名单中，服务仍会要求登录");
@@ -207,6 +230,50 @@ class ControllerAuthAnnotationTest {
             }
         }
         assertTrue(violations.isEmpty(), "免登录白名单（application-common.yml 的 security.ignore.whites）与 @SaIgnore 不一致：\n  "
+            + String.join("\n  ", violations));
+    }
+
+    @Test
+    @DisplayName("其他登录域：接口的注解与域声明一致（路径归属、免登录路径、注解的 type）")
+    void domainHandlersMatchDeclarations() {
+        if (authDomains.isEmpty()) {
+            // 还没有业务模块声明其他登录域（例如消费者域），本检查无从核对
+            return;
+        }
+        List<String> violations = new ArrayList<>();
+        for (JavaClass controller : controllers()) {
+            for (JavaMethod method : handlers(controller)) {
+                Optional<List<String>> paths = fullPaths(controller, method);
+                if (paths.isEmpty()) {
+                    continue;
+                }
+                for (String path : paths.get()) {
+                    AuthDomain domain = domainOf(path);
+                    if (domain == null) {
+                        continue;
+                    }
+                    String effective = effectiveAuthType(controller, method);
+                    boolean ignoredByDomain = domain.ignores().stream().anyMatch(pattern -> antMatch(pattern, path));
+                    if (ignoredByDomain) {
+                        if (!"ignore".equals(effective)) {
+                            violations.add(describe(method) + "（" + path + "）在域 " + domain.type()
+                                + " 的免登录路径中，应标注 @SaIgnore（域内的免登录由声明管理，不走后台注解）");
+                        }
+                    } else if ("ignore".equals(effective)) {
+                        violations.add(describe(method) + "（" + path + "）属于域 " + domain.type()
+                            + " 的受保护路径，标注 @SaIgnore 会跳过该域的登录校验，应改为该域的登录或权限注解");
+                    } else if (effective == null || AuthDomain.DEFAULT_TYPE.equals(effective)) {
+                        violations.add(describe(method) + "（" + path + "）属于域 " + domain.type()
+                            + "，但当前是后台注解或没有注解：登录校验由登录域过滤器按该域执行，"
+                            + "注解应声明该域（type = \"" + domain.type() + "\"）或 @SaIgnore");
+                    } else if (!domain.type().equals(effective)) {
+                        violations.add(describe(method) + "（" + path + "）属于域 " + domain.type()
+                            + "，但注解的 type 是 " + effective);
+                    }
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(), "接口的鉴权注解与登录域声明不一致（声明见各模块 META-INF/tuoyu/auth-domains）：\n  "
             + String.join("\n  ", violations));
     }
 
@@ -331,6 +398,59 @@ class ControllerAuthAnnotationTest {
         return List.of("");
     }
 
+    /**
+     * 请求路径属于哪个登录域（按声明的前缀解析，最长前缀优先）；不属于任何声明时为 null（后台默认域）
+     */
+    private static AuthDomain domainOf(String path) {
+        AuthDomain matched = null;
+        int matchedLength = -1;
+        for (AuthDomain domain : authDomains.values()) {
+            for (String pattern : domain.paths()) {
+                String prefix = pattern.endsWith("/**") ? pattern.substring(0, pattern.length() - 3) : pattern;
+                if (antMatch(pattern, path) && prefix.length() > matchedLength) {
+                    matched = domain;
+                    matchedLength = prefix.length();
+                }
+            }
+        }
+        return matched;
+    }
+
+    /**
+     * 接口生效的鉴权注解：方法级优先，其次类级。返回 "ignore"、注解声明的域标识（type）或默认域 "login"；没有注解时为 null
+     */
+    private static String effectiveAuthType(JavaClass controller, JavaMethod method) {
+        for (JavaAnnotation<?> annotation : method.getAnnotations()) {
+            String type = authAnnotationType(annotation);
+            if (type != null) {
+                return type;
+            }
+        }
+        for (JavaAnnotation<?> annotation : controller.getAnnotations()) {
+            String type = authAnnotationType(annotation);
+            if (type != null) {
+                return type;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 单个注解的域：@SaIgnore 返回 "ignore"；鉴权注解返回其 type 属性（未写时为默认域）；
+     * 不是鉴权注解时返回 null。@SaCheckOr 的组合注解不支持域 type，按后台默认域处理
+     */
+    private static String authAnnotationType(JavaAnnotation<?> annotation) {
+        String name = annotation.getRawType().getName();
+        if (SA_IGNORE.equals(name)) {
+            return "ignore";
+        }
+        if (!AUTH_ANNOTATIONS.contains(name) || name.endsWith("SaCheckOr")) {
+            return null;
+        }
+        Object type = annotation.get("type").orElse(null);
+        return type instanceof String value && !value.isBlank() ? value : AuthDomain.DEFAULT_TYPE;
+    }
+
     private static String join(String left, String right) {
         String path = (left.startsWith("/") || left.isEmpty() ? left : "/" + left)
             + (right.isEmpty() || right.startsWith("/") ? right : "/" + right);
@@ -406,8 +526,16 @@ class ControllerAuthAnnotationTest {
     private static Map<String, String> businessModulePrefixes() throws IOException {
         Map<String, String> result = new HashMap<>();
         List<Path> declarations;
-        try (Stream<Path> modules = Files.list(repositoryRoot.resolve("tuoyu-business"))) {
-            declarations = modules.map(module -> module.resolve(MONOLITH_MODULE)).filter(Files::isRegularFile).sorted().toList();
+        // 递归查找：业务模块可以有多级子模块（例如 tuoyu-business/tuoyu-mall/mall-server）
+        Path businessRoot = repositoryRoot.resolve("tuoyu-business");
+        if (!Files.isDirectory(businessRoot)) {
+            return result;
+        }
+        try (Stream<Path> stream = Files.walk(businessRoot)) {
+            declarations = stream
+                .filter(file -> file.getFileName().toString().equals("monolith-module.yml")
+                    && file.toString().replace('\\', '/').contains("/src/main/resources/META-INF/tuoyu/"))
+                .sorted().toList();
         }
         for (Path file : declarations) {
             Map<String, Object> root;
@@ -444,7 +572,7 @@ class ControllerAuthAnnotationTest {
         if (!Files.isDirectory(business)) {
             return result;
         }
-        try (Stream<Path> files = Files.walk(business, 8)) {
+        try (Stream<Path> files = Files.walk(business)) {
             for (Path file : files.filter(p -> p.toString().replace('\\', '/').contains("src/main/resources/META-INF/tuoyu/menus/")
                 && p.getFileName().toString().endsWith(".json")).toList()) {
                 Matcher matcher = MENU_PERMISSION.matcher(Files.readString(file));
@@ -464,6 +592,41 @@ class ControllerAuthAnnotationTest {
                 Matcher matcher = PERMISSION_CODE.matcher(Files.readString(script));
                 while (matcher.find()) {
                     result.add(matcher.group(1));
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 各模块（tuoyu-modules、tuoyu-business 递归）声明的其他登录域：META-INF/tuoyu/auth-domains/*.yml
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<String, AuthDomain> readAuthDomains() throws IOException {
+        Map<String, AuthDomain> result = new HashMap<>();
+        List<Path> sources = Stream.of(repositoryRoot.resolve("tuoyu-modules"), repositoryRoot.resolve("tuoyu-business"))
+            .filter(Files::isDirectory).toList();
+        for (Path source : sources) {
+            try (Stream<Path> stream = Files.walk(source)) {
+                for (Path file : stream.filter(p -> p.toString().replace('\\', '/')
+                    .contains("src/main/resources/META-INF/tuoyu/auth-domains/")
+                    && p.getFileName().toString().endsWith(".yml")).toList()) {
+                    Map<String, Object> root;
+                    try (InputStream in = Files.newInputStream(file)) {
+                        root = new Yaml().load(in);
+                    }
+                    Object type = root == null ? null : root.get("type");
+                    assertTrue(type instanceof String && String.valueOf(type).equals(file.getFileName().toString()
+                        .replace(".yml", "")), file + "：type 应与文件名一致");
+                    if (AuthDomain.DEFAULT_TYPE.equals(type)) {
+                        continue;
+                    }
+                    Object paths = root == null ? null : root.get("paths");
+                    Object ignores = root == null ? null : root.get("ignores");
+                    assertTrue(paths instanceof List<?> list && !list.isEmpty(), file + "：paths 不能为空");
+                    result.put(String.valueOf(type), new AuthDomain(String.valueOf(type),
+                        ((List<Object>) paths).stream().map(String::valueOf).toList(),
+                        ignores instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of()));
                 }
             }
         }

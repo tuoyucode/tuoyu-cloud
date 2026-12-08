@@ -55,6 +55,8 @@ class ServiceSecurityConfigurationTest {
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(ServiceSecurityConfiguration.class))
         .withBean(RequestAuthenticator.class, () -> authenticator)
+        .withBean("authDomainRegistry", org.tuoyu.common.satoken.domain.AuthDomainRegistry.class,
+            org.tuoyu.common.satoken.domain.AuthDomainRegistry::new)
         .withPropertyValues(
             "spring.cloud.nacos.discovery.metadata.username=" + USERNAME,
             "spring.cloud.nacos.discovery.metadata.userpassword=" + PASSWORD);
@@ -133,7 +135,7 @@ class ServiceSecurityConfigurationTest {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/system/user/list");
             run(registration(context, LoginCheckFilter.class).getFilter(), request, chain);
 
-            verify(authenticator).authenticate(request, "/system/user/list");
+            verify(authenticator).authenticate(request, "/system/user/list", null, false);
             assertThat(chain.getRequest()).isSameAs(request);
         });
     }
@@ -163,6 +165,8 @@ class ServiceSecurityConfigurationTest {
         new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ServiceSecurityConfiguration.class))
             .withBean(RequestAuthenticator.class, () -> authenticator)
+            .withBean("authDomainRegistry", org.tuoyu.common.satoken.domain.AuthDomainRegistry.class,
+                org.tuoyu.common.satoken.domain.AuthDomainRegistry::new)
             .run(context -> {
                 MockHttpServletRequest request = new MockHttpServletRequest("GET", "/actuator/health");
                 request.addHeader("Authorization", "Basic " + Base64.getEncoder()

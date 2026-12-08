@@ -19,7 +19,7 @@ RUN if command -v useradd > /dev/null; then \
 
 WORKDIR /tuoyu/ai
 
-ENV SERVER_PORT=9206 SNAIL_PORT=29206 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
+ENV TZ=Asia/Shanghai SERVER_PORT=9206 SNAIL_PORT=29206 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
 
 EXPOSE ${SERVER_PORT}
 # 暴露 snail ai 客户端端口

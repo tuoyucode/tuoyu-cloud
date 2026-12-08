@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -107,11 +108,13 @@ class SelfCheckEnvironmentPostProcessorTest {
     @DisplayName("自检结果完整保存：通过、未通过、跳过、不适用的项都在报告中")
     void shouldRecordFullReport() {
         config.put(SelfCheckEnvironmentPostProcessor.SKIP_KEY, "P3");
+        // P10 的预期时区与运行环境相关，这里按当前时区设置使检查通过；不匹配的情形在 SelfChecksTest 中检查
+        config.put(SelfChecks.TIMEZONE_KEY, TimeZone.getDefault().getID());
 
         processor.apply(environment, false);
 
         SelfCheckReport report = SelfCheckReport.latest().orElseThrow();
-        assertEquals(List.of("C1", "C2", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"),
+        assertEquals(List.of("C1", "C2", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"),
             report.results().stream().map(SelfCheckReport.Result::id).toList());
         Map<String, SelfCheckReport.Result> byId = report.results().stream()
             .collect(Collectors.toMap(SelfCheckReport.Result::id, r -> r));
@@ -121,11 +124,13 @@ class SelfCheckEnvironmentPostProcessorTest {
         assertEquals(List.of("management.endpoints.web.exposure.include=*"), byId.get("P2").details());
         assertEquals(SelfCheckReport.Status.SKIPPED, byId.get("P3").status());
         assertEquals(SelfCheckReport.Status.NOT_APPLICABLE, byId.get("P4").status());
-        // 不从 Nacos 加载配置、没有验证码开关的服务，P6、P7 不适用；P8 未配置时按默认强度 10 通过；P9 未配置时通过
+        // 不从 Nacos 加载配置、没有验证码开关的服务，P6、P7 不适用；P8 未配置时按默认强度 10 通过；P9 未配置时通过；
+        // P10 的预期时区已按当前时区设置
         assertEquals(SelfCheckReport.Status.NOT_APPLICABLE, byId.get("P6").status());
         assertEquals(SelfCheckReport.Status.NOT_APPLICABLE, byId.get("P7").status());
         assertEquals(SelfCheckReport.Status.PASSED, byId.get("P8").status());
         assertEquals(SelfCheckReport.Status.PASSED, byId.get("P9").status());
+        assertEquals(SelfCheckReport.Status.PASSED, byId.get("P10").status());
         assertEquals(1, report.productionProblemCount());
         assertFalse(report.production());
     }

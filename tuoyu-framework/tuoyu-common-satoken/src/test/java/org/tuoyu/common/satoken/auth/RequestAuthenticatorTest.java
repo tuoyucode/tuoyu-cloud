@@ -7,19 +7,26 @@ import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import org.tuoyu.common.satoken.domain.AuthDomainContext;
+import org.tuoyu.common.satoken.domain.AuthDomainRegistry;
+import org.tuoyu.common.satoken.domain.AuthDomainStpLogics;
 import org.tuoyu.common.satoken.support.SaTokenTestEnv;
 import org.tuoyu.common.satoken.utils.LoginHelper;
 import org.tuoyu.system.api.model.LoginUser;
 
+import java.io.IOException;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 @DisplayName("登录校验：白名单、必须登录、客户端 ID 一致、客户端可访问路径与 IP 白名单")
 class RequestAuthenticatorTest {
@@ -176,6 +183,150 @@ class RequestAuthenticatorTest {
         assertThat(RequestAuthenticator.fullPath("/user/list", null)).isEqualTo("/user/list");
         assertThat(RequestAuthenticator.fullPath("/user/list", " ")).isEqualTo("/user/list");
         assertThat(RequestAuthenticator.fullPath("/user/list", "system")).isEqualTo("/user/list");
+    }
+
+    @Nested
+    @DisplayName("其他登录域：路径归属该域时按域校验，与后台令牌互相隔离")
+    class AuthDomains {
+
+        private static final String DOMAIN_TYPE = "sample-member";
+
+        private AuthDomainRegistry registry;
+
+        private AuthDomainStpLogics domainLogics;
+
+        private RequestAuthenticator domainAuthenticator;
+
+        @BeforeEach
+        void setUpDomains() throws IOException {
+            // 测试类路径上有 sample-member 的声明（src/test/resources/META-INF/tuoyu/auth-domains）
+            registry = new AuthDomainRegistry(new PathMatchingResourcePatternResolver(), StpUtil.TYPE);
+            domainLogics = new AuthDomainStpLogics(StpUtil.stpLogic);
+            AuthWhitelistProperties whitelist = new AuthWhitelistProperties();
+            whitelist.setWhites(List.of("/auth/login"));
+            domainAuthenticator = new RequestAuthenticator(whitelist, registry, domainLogics);
+        }
+
+        private void domainLogin() {
+            domainLogics.get(DOMAIN_TYPE).login("member-1");
+        }
+
+        @Test
+        @DisplayName("域令牌访问域内路径通过；未登录时按该域拒绝")
+        void domainTokenWorksForDomainPath() {
+            request.setRequestURI("/sample-member/orders");
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+            assertThatThrownBy(() -> domainAuthenticator.authenticate(request, "/sample-member/orders"))
+                .isInstanceOf(NotLoginException.class)
+                .extracting(e -> ((NotLoginException) e).getLoginType()).isEqualTo(DOMAIN_TYPE);
+
+            domainLogin();
+            assertThatCode(() -> domainAuthenticator.authenticate(request, "/sample-member/orders"))
+                .doesNotThrowAnyException();
+            assertThat(AuthDomainContext.type()).isEqualTo(DOMAIN_TYPE);
+            assertThat(AuthDomainContext.loginId()).isEqualTo("member-1");
+        }
+
+        @Test
+        @DisplayName("后台令牌访问域内路径被拒，域令牌访问后台路径被拒：两个域互不相通")
+        void tokensAreIsolatedAcrossDomains() {
+            // 后台登录（带 clientid），访问域内路径：域未登录，拒绝
+            login(null, null);
+            request.setRequestURI("/sample-member/orders");
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+            request.addHeader(LoginHelper.CLIENT_KEY, CLIENT_ID);
+            assertThatThrownBy(() -> domainAuthenticator.authenticate(request, "/sample-member/orders"))
+                .isInstanceOf(NotLoginException.class)
+                .extracting(e -> ((NotLoginException) e).getLoginType()).isEqualTo(DOMAIN_TYPE);
+
+            // 域登录，访问后台路径（不在后台白名单）：后台未登录，拒绝
+            AuthDomainContext.clear();
+            domainLogin();
+            MockHttpServletRequest adminRequest = new MockHttpServletRequest("GET", "/system/user/list");
+            adminRequest.setRemoteAddr("10.0.0.5");
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(adminRequest));
+            assertThatThrownBy(() -> domainAuthenticator.authenticate(adminRequest, "/system/user/list"))
+                .isInstanceOf(NotLoginException.class)
+                .extracting(e -> ((NotLoginException) e).getLoginType()).isEqualTo(StpUtil.TYPE);
+        }
+
+        @Test
+        @DisplayName("域声明 ignores 中的路径免登录；后台白名单不影响域路径")
+        void domainIgnoresAreLoginFree() {
+            request.setRequestURI("/sample-member/sessions/wechat");
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+            assertThatCode(() -> domainAuthenticator.authenticate(request, "/sample-member/sessions/wechat"))
+                .doesNotThrowAnyException();
+
+            // 后台白名单里没有 /sample-member/**：同一未登录请求走后台校验（解析不到域时）仍被拒
+            assertThatThrownBy(() -> authenticator.authenticate(request, "/sample-member/orders"))
+                .isInstanceOf(NotLoginException.class);
+        }
+
+        @Test
+        @DisplayName("网关带来的本域声明摘要与本服务不一致时，域内路径拒绝，后台路径不受影响")
+        void digestMismatchBlocksDomainPathsOnly() {
+            request.setRequestURI("/sample-member/orders");
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+            // 头里没有本域条目（网关不认识该域）与本域摘要不同，都按不一致拒绝
+            assertThatThrownBy(() -> domainAuthenticator.authenticate(request, "/sample-member/orders", "other-domain=abc", true))
+                .isInstanceOf(NotLoginException.class)
+                .extracting(e -> ((NotLoginException) e).getLoginType()).isEqualTo(DOMAIN_TYPE);
+            String digest = registry.digestOf(DOMAIN_TYPE);
+            assertThatThrownBy(() -> domainAuthenticator.authenticate(request, "/sample-member/orders", "other-domain=abc," + DOMAIN_TYPE + "=" + "wrong", true))
+                .isInstanceOf(NotLoginException.class);
+
+            // 本域摘要一致时通过（即使网关还带了本服务没有的其他域）
+            domainLogin();
+            assertThatCode(() -> domainAuthenticator.authenticate(
+                request, "/sample-member/orders", "other-domain=abc," + DOMAIN_TYPE + "=" + digest, true))
+                .doesNotThrowAnyException();
+
+            // 后台路径不受声明摘要影响（两边都不依赖声明）
+            login(null, null);
+            request.addHeader(LoginHelper.CLIENT_KEY, CLIENT_ID);
+            assertThatCode(() -> domainAuthenticator.authenticate(request, "/system/user/list", "anything", true))
+                .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("可信租户解析与绑定：解析出的租户写入域上下文并经 binder 建立租户上下文")
+        void tenantResolutionAndBinding() throws Exception {
+            org.tuoyu.common.core.context.AuthDomainTenantResolver resolver = mock(org.tuoyu.common.core.context.AuthDomainTenantResolver.class);
+            org.tuoyu.common.core.context.AuthDomainTenantBinder binder = mock(org.tuoyu.common.core.context.AuthDomainTenantBinder.class);
+            java.util.concurrent.atomic.AtomicReference<String> bound = new java.util.concurrent.atomic.AtomicReference<>();
+            org.mockito.Mockito.when(resolver.tenantId(org.mockito.Mockito.eq(DOMAIN_TYPE), org.mockito.Mockito.any()))
+                .thenReturn("tenant-1");
+            org.mockito.Mockito.when(binder.bind(org.mockito.Mockito.any())).thenAnswer(inv -> {
+                bound.set("tenant-1");
+                return new AutoCloseable() {
+                    @Override
+                    public void close() {
+                        bound.set(null);
+                    }
+                };
+            });
+            RequestAuthenticator withTenant = new RequestAuthenticator(whitelist(), registry, domainLogics, java.util.List.of(resolver), binder);
+
+            request.setRequestURI("/sample-member/orders");
+            RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+            domainLogin();
+            withTenant.authenticate(request, "/sample-member/orders");
+
+            assertThat(org.tuoyu.common.satoken.domain.AuthDomainContext.tenantId()).isEqualTo("tenant-1");
+            assertThat(bound.get()).isEqualTo("tenant-1");
+            // 请求结束清理时关闭租户上下文
+            org.tuoyu.common.satoken.domain.AuthDomainContext.clear();
+            assertThat(bound.get()).isNull();
+        }
+
+        private AuthWhitelistProperties whitelist() {
+            AuthWhitelistProperties properties = new AuthWhitelistProperties();
+            properties.setWhites(List.of("/auth/login"));
+            return properties;
+        }
+
     }
 
 }

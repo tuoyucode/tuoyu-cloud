@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -79,7 +80,7 @@ class LoginCheckFilterTest {
 
             filter.doFilter(request, response, chain);
 
-            verify(authenticator).authenticate(request, "/system/user/list");
+            verify(authenticator).authenticate(request, "/system/user/list", null, false);
             assertThat(chain.getRequest()).isSameAs(request);
         }
 
@@ -91,7 +92,7 @@ class LoginCheckFilterTest {
                 filter.doFilter(request(uri), new MockHttpServletResponse(), passed);
                 assertThat(passed.getRequest()).as(uri).isNotNull();
             }
-            verify(authenticator, never()).authenticate(any(), anyString());
+            verify(authenticator, never()).authenticate(any(), anyString(), any(), anyBoolean());
         }
 
         @Test
@@ -99,7 +100,7 @@ class LoginCheckFilterTest {
         void notLogin() throws Exception {
             MockHttpServletRequest request = request("/system/user/list");
             doThrow(NotLoginException.newInstance("login", NotLoginException.INVALID_TOKEN, "token 无效", "secret-token-value"))
-                .when(authenticator).authenticate(request, "/system/user/list");
+                .when(authenticator).authenticate(request, "/system/user/list", null, false);
 
             filter.doFilter(request, response, chain);
 
@@ -118,14 +119,14 @@ class LoginCheckFilterTest {
         void forbiddenAndOther() throws Exception {
             MockHttpServletRequest request = request("/system/user/list");
             doThrow(new NotPermissionException("当前客户端未授权访问该接口路径"))
-                .when(authenticator).authenticate(request, "/system/user/list");
+                .when(authenticator).authenticate(request, "/system/user/list", null, false);
             filter.doFilter(request, response, chain);
             assertThat(response.getStatus()).isEqualTo(403);
             assertThat(body().get("message").asString()).isEqualTo(AuthErrors.FORBIDDEN_MESSAGE);
 
             response = new MockHttpServletResponse();
             MockHttpServletRequest other = request("/system/role/list");
-            doThrow(new IllegalStateException("内部细节")).when(authenticator).authenticate(other, "/system/role/list");
+            doThrow(new IllegalStateException("内部细节")).when(authenticator).authenticate(other, "/system/role/list", null, false);
             filter.doFilter(other, response, chain);
             assertThat(response.getStatus()).isEqualTo(401);
             assertThat(body().get("message").asString()).isEqualTo(AuthErrors.UNAUTHORIZED_MESSAGE);
@@ -162,7 +163,7 @@ class LoginCheckFilterTest {
             filter.doFilter(forged, response, chain);
             assertThat(response.getStatus()).isEqualTo(401);
 
-            verify(authenticator, never()).authenticate(any(), anyString());
+            verify(authenticator, never()).authenticate(any(), anyString(), any(), anyBoolean());
             assertThat(chain.getRequest()).isNull();
         }
 
@@ -175,7 +176,7 @@ class LoginCheckFilterTest {
 
             filter.doFilter(request, response, chain);
 
-            verify(authenticator).authenticate(request, "/system/user/list");
+            verify(authenticator).authenticate(request, "/system/user/list", null, false);
             assertThat(response.getContentType()).contains("application/json");
             assertThat(chain.getRequest()).isSameAs(request);
         }
@@ -189,7 +190,7 @@ class LoginCheckFilterTest {
 
             filter.doFilter(request, response, chain);
 
-            verify(authenticator).authenticate(request, "/system/user/list");
+            verify(authenticator).authenticate(request, "/system/user/list", null, false);
             assertThat(chain.getRequest()).isSameAs(request);
         }
 
@@ -199,7 +200,7 @@ class LoginCheckFilterTest {
             SaManager.getConfig().setCheckSameToken(false);
             MockHttpServletRequest request = request("/system/user/list");
             doThrow(NotLoginException.newInstance("login", NotLoginException.TOKEN_FREEZE, "token 已被冻结", "secret-token-value"))
-                .when(authenticator).authenticate(request, "/system/user/list");
+                .when(authenticator).authenticate(request, "/system/user/list", null, false);
 
             filter.doFilter(request, response, chain);
 
@@ -214,7 +215,7 @@ class LoginCheckFilterTest {
             SaManager.getConfig().setCheckSameToken(true);
             filter.doFilter(request("/actuator/health"), response, chain);
             assertThat(chain.getRequest()).isNotNull();
-            verify(authenticator, never()).authenticate(any(), anyString());
+            verify(authenticator, never()).authenticate(any(), anyString(), any(), anyBoolean());
         }
 
         @Test
@@ -226,6 +227,65 @@ class LoginCheckFilterTest {
             assertThat(response.getStatus()).isEqualTo(401);
             JsonNode traceId = body().get("traceId");
             assertThat(traceId == null || traceId.isNull()).isTrue();
+        }
+
+    }
+
+    @Nested
+    @DisplayName("服务：网关带来的登录域声明摘要")
+    class AuthDomainDigest {
+
+        private MockHttpServletRequest forwarded() {
+            MockHttpServletRequest request = request("/user/list");
+            request.addHeader(RequestAuthenticator.FORWARDED_PREFIX, "/system");
+            return request;
+        }
+
+        private MockHttpServletRequest forwardedWithDigest(String digest) {
+            MockHttpServletRequest request = forwarded();
+            request.addHeader(SaSameUtil.SAME_TOKEN, SaSameUtil.getToken());
+            if (digest != null) {
+                request.addHeader(org.tuoyu.common.core.constant.HeaderNames.AUTH_DOMAIN_DIGEST, digest);
+            }
+            return request;
+        }
+
+        @Test
+        @DisplayName("开启 same-token 时，摘要不一致传给校验器（由它拒绝其他登录域）；一致或未带摘要头时不受影响")
+        void digestIsPassedToAuthenticator() throws Exception {
+            SaManager.getConfig().setCheckSameToken(true);
+            org.tuoyu.common.satoken.domain.AuthDomainRegistry domains = new org.tuoyu.common.satoken.domain.AuthDomainRegistry(
+                new org.springframework.core.io.support.PathMatchingResourcePatternResolver(), "login");
+            LoginCheckFilter filter = LoginCheckFilter.forService(authenticator, domains, () -> TRACE_ID);
+
+            MockHttpServletRequest mismatched = forwardedWithDigest("not-the-digest");
+            filter.doFilter(mismatched, response, chain);
+            verify(authenticator).authenticate(mismatched, "/system/user/list", "not-the-digest", true);
+
+            response = new MockHttpServletResponse();
+            chain = new MockFilterChain();
+            String matchingDigest = domains.digestOf("sample-member");
+            MockHttpServletRequest matching = forwardedWithDigest(matchingDigest);
+            filter.doFilter(matching, response, chain);
+            verify(authenticator).authenticate(matching, "/system/user/list", matchingDigest, true);
+
+            response = new MockHttpServletResponse();
+            chain = new MockFilterChain();
+            MockHttpServletRequest withoutHeader = forwardedWithDigest(null);
+            filter.doFilter(withoutHeader, response, chain);
+            verify(authenticator).authenticate(withoutHeader, "/system/user/list", null, true);
+        }
+
+        @Test
+        @DisplayName("单体（same-token 校验关闭）不比对摘要，客户端带来的摘要头不影响结果")
+        void monolithDoesNotCompareDigest() throws Exception {
+            SaManager.getConfig().setCheckSameToken(false);
+            org.tuoyu.common.satoken.domain.AuthDomainRegistry domains = new org.tuoyu.common.satoken.domain.AuthDomainRegistry();
+            LoginCheckFilter filter = LoginCheckFilter.forService(authenticator, domains, () -> TRACE_ID);
+
+            MockHttpServletRequest forged = forwardedWithDigest("forged");
+            filter.doFilter(forged, response, chain);
+            verify(authenticator).authenticate(forged, "/user/list", null, false);
         }
 
     }

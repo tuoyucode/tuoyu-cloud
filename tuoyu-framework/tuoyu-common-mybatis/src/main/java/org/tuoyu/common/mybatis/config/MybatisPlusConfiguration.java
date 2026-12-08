@@ -67,23 +67,28 @@ public class MybatisPlusConfiguration {
     }
 
     /**
-     * SQL 拦截器链，顺序为：租户（开启多租户时）→ 数据权限 → 分页 → 乐观锁。
+     * SQL 拦截器链，顺序为：租户（开启多租户时）→ 业务模块贡献的拦截器（{@link InnerInterceptorContributor}，
+     * 按 {@code @Order} 排序）→ 数据权限 → 分页 → 乐观锁。
      * <p>
      * MyBatis-Plus 对查询按顺序对每个内部拦截器先执行 {@code willDoQuery} 再执行 {@code beforeQuery}，
-     * 分页插件在 {@code willDoQuery} 中用当时的 SQL 执行统计语句，所以租户与数据权限必须排在分页之前，
-     * 统计语句才带有租户与数据权限条件；修改与删除在 {@code beforePrepare} 中按同样的顺序改写。
+     * 分页插件在 {@code willDoQuery} 中用当时的 SQL 执行统计语句，所以租户、贡献的拦截器与数据权限必须排在分页之前，
+     * 统计语句才带有这些条件；修改与删除在 {@code beforePrepare} 中按同样的顺序改写。
+     * 业务模块（例如按店铺隔离的数据）通过 {@link InnerInterceptorContributor} 把自己的内部拦截器加入链中，
+     * 排在租户之后保证它的改写基于租户过滤后的范围。
      */
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor(Environment environment,
                                                          ObjectProvider<UserContextProvider> userContext,
                                                          ObjectProvider<PermissionContext> permissionContext,
-                                                         ObjectProvider<TenantLineInnerInterceptor> tenantInterceptor) {
+                                                         ObjectProvider<TenantLineInnerInterceptor> tenantInterceptor,
+                                                         ObjectProvider<InnerInterceptorContributor> contributors) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         // 租户插件由 tuoyu-common-tenant 在开启多租户时提供
         TenantLineInnerInterceptor tenant = tenantInterceptor.getIfAvailable();
         if (tenant != null) {
             interceptor.addInnerInterceptor(tenant);
         }
+        contributors.orderedStream().map(InnerInterceptorContributor::interceptor).forEach(interceptor::addInnerInterceptor);
         interceptor.addInnerInterceptor(new DataPermissionSqlInterceptor(new DataPermissionSqlHandler(userContext, permissionContext)));
         interceptor.addInnerInterceptor(paginationInterceptor(environment));
         interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());

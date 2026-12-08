@@ -14,6 +14,7 @@ import org.tuoyu.common.core.web.TraceIdSource;
 import org.tuoyu.common.satoken.auth.ActuatorBasicAuthFilter;
 import org.tuoyu.common.satoken.auth.LoginCheckFilter;
 import org.tuoyu.common.satoken.auth.RequestAuthenticator;
+import org.tuoyu.common.satoken.domain.AuthDomainRegistry;
 
 import java.util.function.Supplier;
 
@@ -49,9 +50,10 @@ public class ServiceSecurityConfiguration implements WebMvcConfigurer {
 
     @Bean
     public FilterRegistrationBean<LoginCheckFilter> loginCheckFilter(RequestAuthenticator authenticator,
+                                                                     AuthDomainRegistry domains,
                                                                      ObjectProvider<TraceIdSource> traceIdSource) {
         FilterRegistrationBean<LoginCheckFilter> registration =
-            new FilterRegistrationBean<>(LoginCheckFilter.forService(authenticator, traceId(traceIdSource)));
+            new FilterRegistrationBean<>(LoginCheckFilter.forService(authenticator, domains, traceId(traceIdSource)));
         registration.setName("loginCheckFilter");
         registration.addUrlPatterns("/*");
         registration.setOrder(SaTokenConsts.ASSEMBLY_ORDER);

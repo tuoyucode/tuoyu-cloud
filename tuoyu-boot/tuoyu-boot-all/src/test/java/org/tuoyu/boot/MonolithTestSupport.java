@@ -56,16 +56,17 @@ public final class MonolithTestSupport {
     }
 
     /**
-     * 业务模块（tuoyu-business 下）源码中的单体接入声明
+     * 业务模块（tuoyu-business 下）源码中的单体接入声明。递归查找：业务模块可以有多级子模块
      */
     public static List<Path> moduleDeclarations() throws IOException {
         Path business = root().resolve("tuoyu-business");
         if (!Files.isDirectory(business)) {
             return List.of();
         }
-        try (Stream<Path> modules = Files.list(business)) {
-            return modules.map(module -> module.resolve("src/main/resources/META-INF/tuoyu/monolith-module.yml"))
-                .filter(Files::isRegularFile)
+        try (Stream<Path> stream = Files.walk(business)) {
+            return stream
+                .filter(file -> file.getFileName().toString().equals("monolith-module.yml")
+                    && file.toString().replace('\\', '/').contains("/src/main/resources/META-INF/tuoyu/"))
                 .sorted()
                 .toList();
         }

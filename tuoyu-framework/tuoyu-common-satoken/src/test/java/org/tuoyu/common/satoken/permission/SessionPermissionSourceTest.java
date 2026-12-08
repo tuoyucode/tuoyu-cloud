@@ -124,4 +124,24 @@ class SessionPermissionSourceTest {
             .hasMessage("PermissionService 实现类不存在");
     }
 
+
+    @Test
+    @DisplayName("其他登录域：分派给对应来源；没有实现或实现未覆盖时按没有权限与角色处理，不回退到后台")
+    void otherDomainsDispatchOrDeny() {
+        org.tuoyu.common.satoken.domain.AuthDomainPermissionSource sample =
+            mock(org.tuoyu.common.satoken.domain.AuthDomainPermissionSource.class);
+        org.mockito.Mockito.when(sample.domainType()).thenReturn("sample-member");
+        org.mockito.Mockito.when(sample.getPermissions("member-1")).thenReturn(List.of("sample:orders:list"));
+        org.mockito.Mockito.when(sample.getRoles("member-1")).thenReturn(List.of());
+        SessionPermissionSource source = new SessionPermissionSource(provider(service), Map.of("sample-member", sample));
+
+        assertThat(source.getPermissionList("member-1", "sample-member")).containsExactly("sample:orders:list");
+        assertThat(source.getRoleList("member-1", "sample-member")).isEmpty();
+
+        // 没有实现的域：空权限与角色，不查后台
+        assertThat(source.getPermissionList("member-9", "sample-other")).isEmpty();
+        assertThat(source.getRoleList("member-9", "sample-other")).isEmpty();
+        verify(service, never()).getMenuPermission(org.mockito.ArgumentMatchers.any());
+    }
+
 }

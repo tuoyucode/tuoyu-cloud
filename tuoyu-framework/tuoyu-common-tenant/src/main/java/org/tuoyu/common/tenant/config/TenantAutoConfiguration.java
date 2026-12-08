@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Configuration;
 import org.tuoyu.common.core.context.TenantContext;
 import org.tuoyu.common.core.context.UserContextProvider;
 import org.tuoyu.common.tenant.cache.TenantAwareCacheManager;
+import org.tuoyu.common.tenant.core.AuthDomainTenantHelper;
 import org.tuoyu.common.tenant.core.DefaultTenantContext;
 import org.tuoyu.common.tenant.core.DynamicTenantStore;
 import org.tuoyu.common.tenant.core.TenantDirectory;
@@ -38,6 +39,14 @@ public class TenantAutoConfiguration {
     @Bean
     public TenantContext tenantContext(TenantProperties properties, ObjectProvider<UserContextProvider> userContext) {
         return new DefaultTenantContext(properties, userContext, DynamicTenantStore::get);
+    }
+
+    /**
+     * 其他登录域的可信租户绑定：登录域解析出的租户经它建立租户上下文（没有该 bean 时其他登录域没有租户上下文）
+     */
+    @Bean
+    public AuthDomainTenantHelper authDomainTenantHelper() {
+        return new AuthDomainTenantHelper();
     }
 
     @Bean

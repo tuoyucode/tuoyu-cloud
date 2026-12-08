@@ -19,7 +19,7 @@ RUN if command -v useradd > /dev/null; then \
 
 WORKDIR /tuoyu/snailjob
 
-ENV SERVER_PORT=8800 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
+ENV TZ=Asia/Shanghai SERVER_PORT=8800 LANG=C.UTF-8 LC_ALL=C.UTF-8 JAVA_OPTS=""
 
 EXPOSE ${SERVER_PORT}
 # snail job 服务端 netty 端口，供任务执行器连接

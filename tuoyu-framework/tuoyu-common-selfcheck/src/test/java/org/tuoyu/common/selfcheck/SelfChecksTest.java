@@ -302,6 +302,19 @@ class SelfChecksTest {
             assertEquals(SelfChecks.P9, problem.get().id());
         }
 
+        @Test
+        @DisplayName("P10：运行时区与预期不一致时报告，预期为当前时区时通过（不依赖运行环境的时区）")
+        void shouldDetectUnexpectedTimezone() {
+            config.put(SelfChecks.TIMEZONE_KEY, java.util.TimeZone.getDefault().getID());
+            assertTrue(SelfChecks.checkTimezone(environment).isEmpty());
+
+            config.put(SelfChecks.TIMEZONE_KEY, "Not/ARealZone");
+            Optional<SelfCheckProblem> problem = SelfChecks.checkTimezone(environment);
+            assertTrue(problem.isPresent());
+            assertEquals(SelfChecks.P10, problem.get().id());
+            assertTrue(problem.get().details().get(0).contains("Not/ARealZone"));
+        }
+
     }
 
 }

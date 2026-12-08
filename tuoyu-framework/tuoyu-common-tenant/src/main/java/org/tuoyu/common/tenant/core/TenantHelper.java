@@ -94,9 +94,10 @@ public final class TenantHelper {
     }
 
     /**
-     * 进入一个代码块（供透传恢复使用），返回的句柄退出代码块
+     * 进入一个代码块，返回的句柄退出代码块：供透传恢复使用，也供登录域在请求进入时绑定可信租户
+     * （core 的 {@code AuthDomainTenantBinder} 实现），请求结束时关闭
      */
-    static AutoCloseable enter(String tenantId, boolean ignore) {
+    public static AutoCloseable enter(String tenantId, boolean ignore) {
         Deque<Frame> frames = FRAMES.get();
         frames.push(new Frame(tenantId, ignore));
         return () -> exit(frames);

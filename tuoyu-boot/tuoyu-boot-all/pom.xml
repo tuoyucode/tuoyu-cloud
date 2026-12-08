@@ -98,6 +98,66 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <!--
+            按启用的业务模块装配单体：模块在自己的 jar 中声明 URL 前缀、包与数据源（META-INF/tuoyu/monolith-module.yml），
+            加入依赖即可，不需要改单体的配置与启动类。mes、mall 单独启用，business 表示全部。
+            dev 分支上没有业务模块，这些 profile 激活会失败，默认构建不激活它们
+        -->
+        <profile>
+            <id>mes</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.tuoyu</groupId>
+                    <artifactId>tuoyu-mes</artifactId>
+                    <version>${revision}</version>
+                    <exclusions>
+                        <exclusion><groupId>org.tuoyu</groupId><artifactId>tuoyu-common-dubbo</artifactId></exclusion>
+                        <exclusion><groupId>org.tuoyu</groupId><artifactId>tuoyu-common-seata</artifactId></exclusion>
+                        <exclusion><groupId>org.apache.dubbo</groupId><artifactId>*</artifactId></exclusion>
+                        <exclusion><groupId>com.alibaba.cloud</groupId><artifactId>*</artifactId></exclusion>
+                        <exclusion><groupId>org.apache.seata</groupId><artifactId>*</artifactId></exclusion>
+                    </exclusions>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>mall</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.tuoyu</groupId>
+                    <artifactId>tuoyu-mall-server</artifactId>
+                    <version>${revision}</version>
+                    <exclusions>
+                        <exclusion><groupId>org.tuoyu</groupId><artifactId>tuoyu-common-dubbo</artifactId></exclusion>
+                        <exclusion><groupId>org.tuoyu</groupId><artifactId>tuoyu-common-seata</artifactId></exclusion>
+                        <exclusion><groupId>org.apache.dubbo</groupId><artifactId>*</artifactId></exclusion>
+                        <exclusion><groupId>com.alibaba.cloud</groupId><artifactId>*</artifactId></exclusion>
+                        <exclusion><groupId>org.apache.seata</groupId><artifactId>*</artifactId></exclusion>
+                    </exclusions>
+                </dependency>
+            </dependencies>
+        </profile>
+        <!-- 商城模块落地（商城基础批次）后，business 加入 mall -->
+        <profile>
+            <id>business</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.tuoyu</groupId>
+                    <artifactId>tuoyu-mes</artifactId>
+                    <version>${revision}</version>
+                    <exclusions>
+                        <exclusion><groupId>org.tuoyu</groupId><artifactId>tuoyu-common-dubbo</artifactId></exclusion>
+                        <exclusion><groupId>org.tuoyu</groupId><artifactId>tuoyu-common-seata</artifactId></exclusion>
+                        <exclusion><groupId>org.apache.dubbo</groupId><artifactId>*</artifactId></exclusion>
+                        <exclusion><groupId>com.alibaba.cloud</groupId><artifactId>*</artifactId></exclusion>
+                        <exclusion><groupId>org.apache.seata</groupId><artifactId>*</artifactId></exclusion>
+                    </exclusions>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+
     <build>
         <finalName>${project.artifactId}</finalName>
         <plugins>

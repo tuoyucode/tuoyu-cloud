@@ -88,6 +88,25 @@ class MybatisPlusConfigurationTest {
     }
 
     @Test
+    @DisplayName("业务模块贡献的内部拦截器排在租户之后、数据权限之前")
+    void contributedInterceptors() {
+        TenantLineInnerInterceptor tenant = mock(TenantLineInnerInterceptor.class);
+        InnerInterceptor contributed = mock(InnerInterceptor.class);
+        runner.withBean(TenantLineInnerInterceptor.class, () -> tenant)
+            .withBean(InnerInterceptorContributor.class, () -> () -> contributed)
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                MybatisPlusInterceptor interceptor = context.getBean(MybatisPlusInterceptor.class);
+                assertThat(interceptor.getInterceptors()).hasSize(5);
+                assertThat(interceptor.getInterceptors().get(0)).isSameAs(tenant);
+                assertThat(interceptor.getInterceptors().get(1)).isSameAs(contributed);
+                assertThat(interceptor.getInterceptors().get(2)).isInstanceOf(DataPermissionSqlInterceptor.class);
+                assertThat(interceptor.getInterceptors().get(3)).isInstanceOf(PaginationInnerInterceptor.class);
+                assertThat(interceptor.getInterceptors().get(4)).isInstanceOf(OptimisticLockerInnerInterceptor.class);
+            });
+    }
+
+    @Test
     @DisplayName("注册的 Bean：数据权限切面与透传、sdss、字段填充、主键生成、异常处理、逻辑删除开关；内置配置已加载")
     void beans() {
         runner.run(context -> {

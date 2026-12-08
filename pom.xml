@@ -130,6 +130,29 @@
             </modules>
         </profile>
         <!--
+            业务模块默认不参与构建，dev 分支上也没有业务模块目录（业务分支才有），这些 profile 只在业务分支激活。
+            mes、mall 单独启用一个业务模块，business 表示全部；单体与依赖规则检查在同样的 profile 下带上它们。
+            业务模块在聚合模块 tuoyu-business 中按同名 profile 决定参与构建的子模块
+        -->
+        <profile>
+            <id>mes</id>
+            <modules>
+                <module>tuoyu-business</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>mall</id>
+            <modules>
+                <module>tuoyu-business</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>business</id>
+            <modules>
+                <module>tuoyu-business</module>
+            </modules>
+        </profile>
+        <!--
             端到端测试：访问一个已经运行的系统（微服务经网关，或单体），默认不参与构建。
             mvn -P e2e -pl tuoyu-e2e verify -Dtuoyu.e2e.base-url=http://localhost:8081（管理员口令用环境变量 TUOYU_E2E_PASSWORD 传入）
         -->

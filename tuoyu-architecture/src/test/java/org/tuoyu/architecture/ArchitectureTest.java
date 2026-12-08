@@ -56,7 +56,8 @@ class ArchitectureTest {
         // 只有业务分支上才有 tuoyu-business/pom.xml；从业务分支切回框架分支后残留的编译产物不读取
         boolean businessBranch = Files.isRegularFile(root.resolve("tuoyu-business/pom.xml"));
         List<Path> outputs;
-        try (Stream<Path> dirs = Files.walk(root, 4)) {
+        // 递归查找：业务模块可以有多级子模块（例如 tuoyu-business/tuoyu-mall/mall-server）
+        try (Stream<Path> dirs = Files.walk(root)) {
             outputs = dirs.filter(p -> p.endsWith(Path.of("target", "classes")) && Files.isDirectory(p))
                 .filter(p -> !p.toString().contains("tuoyu-extensions") && !p.toString().contains("tuoyu-architecture"))
                 .filter(p -> businessBranch || !p.toString().contains("tuoyu-business"))

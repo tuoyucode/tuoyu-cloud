@@ -31,11 +31,23 @@ jobs:
   guard:
     name: 规则检查
     runs-on: ubuntu-latest
+    outputs:
+      # 业务模块目录只在业务分支上存在，下游的业务构建据此跳过（job 级 if 不支持 hashFiles）
+      business-exists: ${{ steps.business-dir.outputs.exists }}
     steps:
       - uses: actions/checkout@v4
         with:
           # 业务分支要与 dev 比较，需要完整历史
           fetch-depth: 0
+
+      - name: 检测业务模块目录
+        id: business-dir
+        run: |
+          if [ -f tuoyu-business/pom.xml ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 框架与业务分开（见 CONTRIBUTING.md“分支”）
         # push 时检查当前分支，PR 时按合并的目标分支检查
@@ -181,6 +193,71 @@ jobs:
       - name: 构建扩展模块及其依赖
         # 需要直接指定子模块：只写聚合模块 tuoyu-extensions 时，-am 不会带上它的子模块
         run: mvn -B -ntp clean verify -P extensions -pl :tuoyu-ai,:tuoyu-snailai-server -am
+
+  # 业务模块（tuoyu-business）只在业务分支上存在，dev 上自动跳过。完整构建一次（-P business），
+  # 同时检查带业务模块的单体、依赖规则（框架不依赖业务模块）、业务模块菜单中的权限码，以及业务库的迁移（Testcontainers）
+  business:
+    name: 业务模块
+    if: needs.guard.outputs.business-exists == 'true'
+    needs: guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: 构建并运行测试（含业务模块）
+        run: mvn -B -ntp clean verify -P business
+
+      - name: 上传测试报告
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-business
+          path: '**/target/surefire-reports/'
+          if-no-files-found: ignore
+
+  # 单独启用一个业务模块的构建：模块目录尚不存在时（例如商城还未提交）跳过
+  business-single:
+    name: 业务模块（单独启用）
+    if: needs.guard.outputs.business-exists == 'true'
+    needs: guard
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [mes, mall]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: 构建并运行测试（-P ${{ matrix.profile }}）
+        run: |
+          case "${{ matrix.profile }}" in
+            mes) dir=tuoyu-business/tuoyu-mes ;;
+            mall) dir=tuoyu-business/tuoyu-mall ;;
+          esac
+          if [ ! -d "$dir" ]; then echo "$dir 尚未提供，跳过"; exit 0; fi
+          mvn -B -ntp clean verify -P ${{ matrix.profile }}
+
+      - name: 上传测试报告
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-${{ matrix.profile }}
+          path: '**/target/surefire-reports/'
+          if-no-files-found: ignore
 
   # 依赖漏洞与协议扫描：SBOM 由 Maven 解析得到，与实际构建使用的依赖一致；不需要先编译
   supply-chain:
