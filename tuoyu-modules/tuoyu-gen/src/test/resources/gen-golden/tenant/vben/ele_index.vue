@@ -128,7 +128,7 @@ async function onExport() {
 <template>
   <Page auto-content-height>
     <Drawer @success="reload" />
-    <Grid :table-title="$t('system.verifyDemo.list')">
+    <Grid>
       <template #toolbar-actions>
         <div class="flex gap-2">
           <ElButton

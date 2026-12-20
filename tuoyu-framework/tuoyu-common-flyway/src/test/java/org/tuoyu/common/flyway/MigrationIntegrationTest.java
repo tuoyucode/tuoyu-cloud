@@ -305,6 +305,108 @@ class MigrationIntegrationTest {
         assertTrue(differences.isEmpty(), "两种数据库的种子数据不一致（时间、布尔列不比较）：\n" + String.join("\n", differences));
     }
 
+    static Stream<Arguments> workspaceOwners() throws IOException {
+        return owners().filter(arguments -> "cloud".equals(((Owner) arguments.get()[2]).migration()));
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @MethodSource("workspaceOwners")
+    @DisplayName("工作空间默认数据升级：命名、联系方式与公告更新，权限关系保持一致，可重复执行")
+    void refreshesWorkspaceDefaults(String name, Vendor vendor, Owner owner) throws Exception {
+        String database = "workspace-defaults";
+        vendor.createDatabase(database);
+        try (URLClassLoader loader = migrationsOf(owner.module()); Connection connection = vendor.connect(database)) {
+            flyway(loader, vendor, database, owner.migration(), "9").migrate();
+            String grants = scalar(connection, "select count(*) from sys_role_menu");
+            String assignments = scalar(connection, "select count(*) from sys_user_post");
+            flyway(loader, vendor, database, owner.migration(), "10").migrate();
+
+            assertEquals("tuoyu 工作空间", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000100"));
+            assertEquals("应用研发组", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000103"));
+            assertEquals("0", scalar(connection, "select count(*) from sys_dept where phone is not null or email is not null"));
+            assertEquals("", scalar(connection, "select phone_number from sys_user where user_id = 1761100000000000001"));
+            assertEquals("platform_ops", scalar(connection, "select post_code from sys_post where post_id = 1761200000000000001"));
+            assertEquals("platform", scalar(connection, "select post_category from sys_post where post_id = 1761200000000000001"));
+            assertEquals("workspace_lead", scalar(connection, "select role_key from sys_role where role_id = 1761300000000000003"));
+            assertEquals("4", scalar(connection, "select data_scope from sys_role where role_id = 1761300000000000003"));
+            assertEquals("5", scalar(connection, "select data_scope from sys_role where role_id = 1761300000000000004"));
+            assertEquals("superadmin", scalar(connection, "select role_key from sys_role where role_id = 1761300000000000001"));
+            assertEquals("欢迎使用 tuoyu 工作空间", scalar(connection, "select notice_title from sys_notice where notice_id = 1761800000000000001"));
+            assertEquals(grants, scalar(connection, "select count(*) from sys_role_menu"));
+            assertEquals(assignments, scalar(connection, "select count(*) from sys_user_post"));
+
+            reapplyWorkspaceDefaults(connection, owner, vendor);
+            assertEquals("workspace_lead", scalar(connection, "select role_key from sys_role where role_id = 1761300000000000003"));
+            assertEquals(grants, scalar(connection, "select count(*) from sys_role_menu"));
+
+            flyway(loader, vendor, database, owner.migration(), "11").migrate();
+            reapplyWorkspaceDefaults(connection, owner, vendor, "V11__localize_workspace_brand.sql");
+            assertEquals("拓宇工作空间", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000100"));
+            assertEquals("欢迎使用拓宇工作空间", scalar(connection, "select notice_title from sys_notice where notice_id = 1761800000000000001"));
+            assertEquals(grants, scalar(connection, "select count(*) from sys_role_menu"));
+        }
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @MethodSource("workspaceOwners")
+    @DisplayName("工作空间默认数据升级：自定义内容、其他租户及占用的新编码受到保护")
+    void preservesCustomizedWorkspaceData(String name, Vendor vendor, Owner owner) throws Exception {
+        String database = "workspace-custom";
+        vendor.createDatabase(database);
+        try (URLClassLoader loader = migrationsOf(owner.module()); Connection connection = vendor.connect(database);
+             Statement statement = connection.createStatement()) {
+            flyway(loader, vendor, database, owner.migration(), "9").migrate();
+            statement.executeUpdate("update sys_dept set dept_name = '我的团队', phone = '13900000001', email = 'team@example.invalid'"
+                + " where dept_id = 1761000000000000101");
+            statement.executeUpdate("update sys_dept set tenant_id = 'another' where dept_id = 1761000000000000102");
+            statement.executeUpdate("update sys_user set phone_number = '13900000002' where user_id = 1761100000000000001");
+            statement.executeUpdate("update sys_role set role_name = '自定义角色', role_key = 'workspace_member', data_scope = '2'"
+                + " where role_id = 1761300000000000003");
+            statement.executeUpdate("update sys_post set post_name = '自定义岗位', post_code = 'platform_ops', post_category = 'custom'"
+                + " where post_id = 1761200000000000002");
+            statement.executeUpdate("update sys_notice set notice_content = '我的公告内容' where notice_id = 1761800000000000001");
+            statement.executeUpdate("update sys_dept set dept_name = '我的工作空间' where dept_id = 1761000000000000100");
+
+            flyway(loader, vendor, database, owner.migration(), "11").migrate();
+            assertEquals("我的工作空间", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000100"));
+            assertEquals("我的团队", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000101"));
+            assertEquals("13900000001", scalar(connection, "select phone from sys_dept where dept_id = 1761000000000000101"));
+            assertEquals("team@example.invalid", scalar(connection, "select email from sys_dept where dept_id = 1761000000000000101"));
+            assertEquals("长沙分公司", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000102"));
+            assertEquals("13900000002", scalar(connection, "select phone_number from sys_user where user_id = 1761100000000000001"));
+            assertEquals("自定义角色", scalar(connection, "select role_name from sys_role where role_id = 1761300000000000003"));
+            assertEquals("test2", scalar(connection, "select role_key from sys_role where role_id = 1761300000000000004"));
+            assertEquals("ceo", scalar(connection, "select post_code from sys_post where post_id = 1761200000000000001"));
+            assertEquals("custom", scalar(connection, "select post_category from sys_post where post_id = 1761200000000000002"));
+            assertEquals("我的公告内容", scalar(connection, "select notice_content from sys_notice where notice_id = 1761800000000000001"));
+            reapplyWorkspaceDefaults(connection, owner, vendor);
+            assertEquals("test2", scalar(connection, "select role_key from sys_role where role_id = 1761300000000000004"));
+        }
+    }
+
+    private static String scalar(Connection connection, String sql) throws SQLException {
+        try (Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery(sql)) {
+            assertTrue(result.next());
+            return result.getString(1);
+        }
+    }
+
+    private static void reapplyWorkspaceDefaults(Connection connection, Owner owner, Vendor vendor) throws Exception {
+        reapplyWorkspaceDefaults(connection, owner, vendor, "V10__refresh_workspace_defaults.sql");
+    }
+
+    private static void reapplyWorkspaceDefaults(Connection connection, Owner owner, Vendor vendor, String script) throws Exception {
+        String sql = Files.readString(owner.module().resolve(MIGRATION_DIR).resolve(owner.migration())
+            .resolve(vendor.id).resolve(script));
+        try (Statement statement = connection.createStatement()) {
+            for (String command : sql.split(";")) {
+                if (!command.isBlank()) {
+                    statement.execute(command);
+                }
+            }
+        }
+    }
+
     /**
      * 跨数据库比较种子数据：按两边都有的列逐行比较，忽略行的顺序。
      * 时间列（取值依赖执行时刻）、布尔列（MySQL 用整数存储）与二进制列不比较；
@@ -375,9 +477,16 @@ class MigrationIntegrationTest {
      * 与服务启动时相同的 Flyway 配置：框架约定 + 指定服务的迁移脚本
      */
     private static Flyway flyway(ClassLoader loader, Vendor vendor, String database, String migration) {
+        return flyway(loader, vendor, database, migration, null);
+    }
+
+    private static Flyway flyway(ClassLoader loader, Vendor vendor, String database, String migration, String target) {
         FluentConfiguration configuration = Flyway.configure(loader)
             .dataSource(vendor.url(database), vendor.container().getUsername(), vendor.container().getPassword());
         FlywayConventions.apply(configuration, migration);
+        if (target != null) {
+            configuration.target(target);
+        }
         return configuration.load();
     }
 

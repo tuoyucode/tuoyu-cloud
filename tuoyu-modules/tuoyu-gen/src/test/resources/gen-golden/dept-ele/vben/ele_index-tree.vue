@@ -84,7 +84,7 @@ async function onDelete(row: DeptDemoApi.DeptDemo) {
 <template>
   <Page auto-content-height>
     <Drawer @success="reload" />
-    <Grid :table-title="$t('system.deptDemo.list')">
+    <Grid>
       <template #toolbar-actions>
         <div class="flex gap-2">
           <ElButton

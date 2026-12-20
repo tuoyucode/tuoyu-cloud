@@ -67,7 +67,7 @@ mvn -P format compile            # 修正格式；扩展模块用 mvn -P extensi
 ## 数据库脚本
 
 - 支持 MySQL 与 PostgreSQL（`TUOYU_DB_TYPE`），由 Flyway 迁移。表结构与种子数据的改动写成迁移脚本 `V<n>__<小写说明>.sql`，两种数据库各一份（版本号与说明相同），放在负责该库的服务的 `src/main/resources/db/migration/<库名>/mysql` 与 `.../postgresql` 下。
-- `V1__baseline.sql`、`deploy/sql` 下对应的全新安装脚本以及已经发布的迁移脚本不能修改。
+- `V1__baseline.sql`、`deploy/sql` 下对应的全新安装脚本以及已发布或已在任何环境执行的迁移脚本不能修改，后续调整追加新版本。
 - Oracle 不由 Flyway 管理：修改 `deploy/sql/oracle` 下的全新安装脚本，并在 `deploy/sql/upgrade/<日期>-<说明>/` 新增可重复执行的升级脚本。
 
 ## 密钥与配置

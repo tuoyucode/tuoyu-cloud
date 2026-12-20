@@ -19,6 +19,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TimeZone;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,7 +58,7 @@ class ProductionConfigTest {
     }
 
     @Test
-    @DisplayName("各服务的生产配置通过 P1 ~ P5、P7 ~ P9（P6 需要连接 Nacos，在启动时检查）")
+    @DisplayName("各服务的生产配置通过 P1 ~ P5、P7 ~ P10（P6 需要连接 Nacos，在启动时检查）")
     void everyServiceShouldPassProductionChecks() throws IOException {
         List<String> failures = new ArrayList<>();
         for (String service : serviceConfigs()) {
@@ -259,6 +261,11 @@ class ProductionConfigTest {
             }
         }
         environment.setActiveProfiles("prod");
+        // 校验仓库的时区约定后，模拟部署时 JVM 与预期时区一致的环境。
+        assertEquals("Asia/Shanghai", environment.getProperty(SelfChecks.TIMEZONE_KEY, SelfChecks.EXPECTED_TIMEZONE),
+            () -> "生产配置的预期时区不正确：" + files);
+        environment.getPropertySources().addFirst(new MapPropertySource("testTimezone",
+            Map.of(SelfChecks.TIMEZONE_KEY, TimeZone.getDefault().getID())));
         return environment;
     }
 

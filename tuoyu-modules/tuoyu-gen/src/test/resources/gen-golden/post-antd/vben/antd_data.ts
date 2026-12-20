@@ -41,6 +41,7 @@ export function useSearchSchema(): VbenFormSchema[] {
     {
       component: 'RangePicker',
       componentProps: { class: 'w-full', showTime: true },
+      formItemClass: 'min-w-0 md:col-span-2',
       fieldName: 'createTime',
       label: $t('system.postDemo.createTime'),
     },

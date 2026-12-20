@@ -41,6 +41,8 @@ class SelfCheckEnvironmentPostProcessorTest {
         environment.getPropertySources().replace(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME,
             new MapPropertySource(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME, new HashMap<>()));
         environment.getPropertySources().addLast(new MapPropertySource("config", config));
+        // P10 的时区不匹配场景由 SelfChecksTest 单独验证。
+        config.put(SelfChecks.TIMEZONE_KEY, TimeZone.getDefault().getID());
         // 一份会触发 P2 的不安全配置
         config.put("management.endpoints.web.exposure.include", "*");
         config.put("springdoc.api-docs.enabled", "false");
@@ -108,8 +110,6 @@ class SelfCheckEnvironmentPostProcessorTest {
     @DisplayName("自检结果完整保存：通过、未通过、跳过、不适用的项都在报告中")
     void shouldRecordFullReport() {
         config.put(SelfCheckEnvironmentPostProcessor.SKIP_KEY, "P3");
-        // P10 的预期时区与运行环境相关，这里按当前时区设置使检查通过；不匹配的情形在 SelfChecksTest 中检查
-        config.put(SelfChecks.TIMEZONE_KEY, TimeZone.getDefault().getID());
 
         processor.apply(environment, false);
 

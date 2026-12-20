@@ -67,6 +67,9 @@ export function useSearchSchema(): VbenFormSchema[] {
       component: 'Input',
       componentProps: { placeholder: $t('crud.inputPlaceholder') },
 </#if>
+<#if column.htmlType == 'datetime' && column.queryType == 'BETWEEN'>
+      formItemClass: 'min-w-0 md:col-span-2',
+</#if>
       fieldName: '${column.javaField}',
       label: $t('${i18n}.${column.javaField}'),
     },

@@ -74,6 +74,7 @@ sa-token:
   check-same-token: false
 
 snail-job:
+  enabled: false
   server:
     # 没有注册中心，按地址直连 SnailJob 服务端
     server-name:

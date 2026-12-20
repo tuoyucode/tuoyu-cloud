@@ -94,7 +94,7 @@ async function onDelete(row: ${ClassName}Api.${ClassName}) {
 <template>
   <Page auto-content-height>
     <Drawer @success="reload" />
-    <Grid :table-title="$t('${i18n}.list')">
+    <Grid>
       <template #toolbar-actions>
         <div class="flex gap-2">
           <Button

@@ -54,6 +54,7 @@ export function useSearchSchema(): VbenFormSchema[] {
         type: 'datetimerange',
         valueFormat: 'YYYY-MM-DD HH:mm:ss',
       },
+      formItemClass: 'min-w-0 md:col-span-2',
       fieldName: 'createTime',
       label: $t('system.postDemo.createTime'),
     },
