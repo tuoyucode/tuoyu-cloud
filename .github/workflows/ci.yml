@@ -275,7 +275,7 @@ jobs:
     name: 依赖漏洞与协议扫描
     needs: guard
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -284,19 +284,51 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
 
-      - name: 生成 SBOM（CycloneDX）
-        id: sbom
-        # bom-runtime：默认构建的运行时依赖（不含测试依赖），用于漏洞扫描；
-        # bom-all：另含可选扩展模块与测试依赖，用于协议检查（基本规则第 7 条对测试依赖同样适用）
+      - name: 恢复供应链任务的 Maven 缓存
+        id: maven
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: sbom-${{ runner.os }}-${{ runner.arch }}-jdk21-${{ hashFiles('tools/ci/maven-settings.xml') }}-${{ env.CYCLONEDX_VERSION }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            sbom-${{ runner.os }}-${{ runner.arch }}-jdk21-${{ hashFiles('tools/ci/maven-settings.xml') }}-${{ env.CYCLONEDX_VERSION }}-
+
+      - name: 记录构建环境
+        env:
+          CACHE_HIT: ${{ steps.maven.outputs.cache-hit }}
         run: |
-          mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:${CYCLONEDX_VERSION}:makeAggregateBom \
-            -DoutputFormat=json -DoutputName=bom-runtime -Dcyclonedx.skipAttach=true
-          mvn -B -ntp -P extensions org.cyclonedx:cyclonedx-maven-plugin:${CYCLONEDX_VERSION}:makeAggregateBom \
-            -DoutputFormat=json -DoutputName=bom-all -DincludeTestScope=true -Dcyclonedx.skipAttach=true
+          set -eo pipefail
+          mkdir -p target/diagnostics
+          {
+            mvn -version
+            echo "CycloneDX $CYCLONEDX_VERSION"
+            echo "Maven cache-hit=${CACHE_HIT:-miss}"
+          } | tee target/diagnostics/environment.txt
+
+      - name: 生成运行时 SBOM
+        id: runtime
+        timeout-minutes: 30
+        run: bash tools/ci/generate_sbom.sh bom-runtime
+
+      - name: 生成含扩展模块及测试依赖的 SBOM
+        id: full
+        timeout-minutes: 20
+        run: bash tools/ci/generate_sbom.sh bom-all
+
+      - name: 上传 SBOM
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: |
+            target/bom-runtime.json
+            ${{ steps.full.outcome == 'success' && 'target/bom-all.json' || '' }}
+          if-no-files-found: error
+          retention-days: 14
 
       - name: 依赖协议检查（GPL、AGPL、LGPL 阻断）
+        if: ${{ !cancelled() && steps.full.outcome == 'success' }}
         run: python3 tools/ci/supply_chain.py licenses target/bom-all.json
 
       - name: 漏洞忽略清单检查（每条必须写明原因）
@@ -305,7 +337,7 @@ jobs:
 
       - name: 安装 Trivy
         id: trivy
-        if: ${{ !cancelled() && steps.sbom.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/trivy.tar.gz" \
             "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
@@ -323,6 +355,7 @@ jobs:
           restore-keys: trivy-db-
 
       - name: 依赖漏洞扫描（高危、严重阻断）
+        timeout-minutes: 8
         if: ${{ !cancelled() && steps.trivy.outcome == 'success' }}
         run: |
           set -euo pipefail
@@ -347,14 +380,13 @@ jobs:
             target/trivy-version.txt
           retention-days: 14
 
-      - name: 上传 SBOM
-        if: ${{ !cancelled() && steps.sbom.outcome == 'success' }}
+      - name: 上传供应链失败日志
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: sbom
-          path: |
-            target/bom-runtime.json
-            target/bom-all.json
+          name: supply-chain-diagnostics
+          path: target/diagnostics/
+          if-no-files-found: ignore
           retention-days: 14
 
   # 构建镜像：各服务与单体，只构建、不推送
