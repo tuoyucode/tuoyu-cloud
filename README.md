@@ -1,6 +1,6 @@
 # TuoYu-Cloud
 
-> 生产就绪的开源 Java 微服务框架：默认安全、质量可验证，单体与微服务一体，云原生，完全开源。
+> 支持单体与微服务部署的开源 Java 框架，提供 Element Plus 和 Ant Design Vue 两版管理端。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![JDK](https://img.shields.io/badge/JDK-21-green.svg)
@@ -32,7 +32,7 @@ TuoYu-Cloud 是一个通用的企业级后台开发框架，提供权限、组�
 - 权限：用户、角色、菜单、部门、岗位，按钮级权限，部门数据权限
 - 认证：账号密码、短信、邮箱、社交登录、小程序；支持多客户端，每个客户端可独立配置 Token 时效
 - 工作流：流程设计、审批、驳回、转办、委派、加签、减签、抄送、催办
-- 代码生成：根据表结构一键生成后端代码和前端页面，支持多数据源
+- 代码生成：根据表结构生成后端代码与 Element Plus 或 Ant Design Vue 页面，支持多数据源
 - 资源：对象存储（兼容 S3）、短信、邮件、SSE / WebSocket 消息推送
 - 数据处理：注解式脱敏、字段加解密、字典翻译、Excel 导入导出
 - 运维：服务监控、分布式任务调度、接口文档
@@ -76,6 +76,23 @@ tuoyu-cloud
 
 **环境要求**：JDK 21、Maven 3.9、MySQL 8 或 PostgreSQL（设置 `TUOYU_DB_TYPE=postgresql`）、Redis 6 及以上；微服务方式另需 Nacos 2.x（已验证 2.5），单体方式不需要
 
+### 首次运行单体
+
+1. 在仓库根目录执行 `java tools/secrets/GenerateEnv.java` 生成 `.env`。已有文件请保留，核对数据库、Redis 地址和口令。
+2. 创建 `tuoyu-cloud` 和 `tuoyu-workflow` 两个空库，授予应用账号迁移所需权限。启动 Redis，确保 8081 端口可用。
+3. 执行 `./dev monolith`（Windows 用 `.\dev.ps1 monolith`）。启动后在[前端仓库](https://gitee.com/tuoyucode/tuoyu-cloud-frontend)执行 `pnpm install` 和 `pnpm dev:ele`，访问 `http://localhost:5777`。首次登录使用 `admin` 和 `.env` 中的 `TUOYU_ADMIN_INITIAL_PASSWORD`。
+4. Ant Design Vue 版同步维护，运行 `pnpm dev:antd` 后访问 `http://localhost:5666`。两版均代理到 8081，文件上传另需配置对象存储。
+
+### 按需启用定时任务
+
+本地单体默认关闭执行器。使用定时任务时先创建 `tuoyu-job` 库，启动 SnailJob 服务端，确认 `tuoyu_group` 在当前环境（`dev` 或 `prod`）的令牌与 `TUOYU_SNAILJOB_TOKEN` 一致。即使关闭执行器也应保留生成的令牌配置。
+
+- `./dev monolith --job` 开启，`--no-job` 关闭。Windows 使用相同参数。也可在 IDEA 或 `.env` 中设置 `TUOYU_MONOLITH_JOB_ENABLED=true`。显式参数优先，开关冲突时脚本会报错。
+- 单体直连 `TUOYU_SNAILJOB_SERVER_HOST`（默认 `127.0.0.1`），gRPC 端口默认 17888。自定义端口示例为 `./dev monolith --job --snail-job.server.port=17988`。
+- 完整单体 Compose 默认开启，精简模式关闭，详见[部署说明](deploy/docker/README.md#单体monolith)。微服务的独立 `tuoyu-job` 默认开启。
+
+### 构建与其他部署方式
+
 ```bash
 # 构建并运行测试
 mvn clean verify
@@ -103,7 +120,7 @@ java tools/secrets/GenerateEnv.java
 
 - 生成的 `.env` 包含随机强口令、JWT 密钥和接口加密私钥。后端服务启动时会自动读取它；如果同时设置了真实环境变量，以环境变量为准。
 - 使用已有的数据库、Redis、Nacos 时，请把 `.env` 中对应的地址和口令改成实际值。如果 Nacos 与其他项目共用，建议新建独立的命名空间，并设置 `TUOYU_NACOS_NAMESPACE`。
-- 初始化数据库后，按工具输出的提示执行一条 `UPDATE` 语句，同步任务调度的令牌。
+- 启用调度时，在新库迁移完成后同步执行器令牌。已有库请先核对组和命名空间，避免覆盖其他环境的令牌。
 - 管理员账号为 `admin`，首次启动时口令设置为 `.env` 中的 `TUOYU_ADMIN_INITIAL_PASSWORD`（种子数据中的口令不能使用）。登录后可在个人中心修改。
 - 接口加密只需要后端私钥（`TUOYU_API_CRYPTO_PRIVATE_KEY`）。前端运行时从 `/auth/crypto/public-key` 获取公钥，不需要配置任何密钥。
 - 浏览器只在 HTTPS 或 localhost 下提供加密所需的 WebCrypto。内网没有 HTTPS 时，可以设置 `TUOYU_API_CRYPTO_REQUIRE_HTTPS=false`，前端改用纯 JavaScript 实现加密；这种方式只能防止被动窃听，条件允许时请配置 HTTPS（`deploy/docker/nginx/conf/nginx.conf` 中有示例）。
@@ -147,8 +164,19 @@ java tools/nacos/ImportNacosConfig.java --apply --overwrite  # 导入，并覆�
 | P7 | 登录图形验证码已开启 | 警告 | 拒绝启动 |
 | P8 | 密码哈希强度不低于 10 | 警告 | 拒绝启动 |
 | P9 | 没有开启完整 SQL 日志 | 警告 | 拒绝启动 |
+| P10 | JVM 时区与 `tuoyu.timezone.expected` 一致（默认 `Asia/Shanghai`） | 警告 | 拒绝启动 |
 
 仓库中的配置默认就是生产安全的。生成工具会在本地 `.env` 中打开接口文档等开发便利项，生产环境不要设置这些变量。确需跳过某项检查时，只能按编号跳过，例如 `tuoyu.selfcheck.skip=P4`。各服务的自检结果汇总在管理界面“系统监控 → 安全中心”。
+
+## 从 alpha.1 升级到 alpha.2
+
+1. 前后端使用同一版本。停写并备份数据库、配置和原部署包。MySQL、PostgreSQL 由系统服务或单体启动时执行 V9～V11，关闭 Flyway 时按[升级说明](deploy/sql/upgrade/README.md)手工执行。不要重跑安装脚本。Oracle 仅提供参考脚本。
+2. 微服务将 `datasource.yml` 的 PostgreSQL 会话时区和 `tuoyu-gen.yml` 的 `gen.frontendType` 合并到 Nacos，保留自定义值，重启相关服务。配置导入工具可使用 Nacos 3 配置接口，运行环境仍使用 Nacos 2.x。
+3. 单体更新 `TUOYU_CONFIG_DIR` 中的上述文件及 `tuoyu-boot-all.yml`，按需开启任务后重启，无需导入 Nacos。JVM 可用 `-Duser.timezone=Asia/Shanghai` 设置时区。修改预期值不会改变 JVM 时区，数据库会话也应一致。
+4. 核对自定义组织、角色和授权。平台共享字典、参数、客户端等写操作限超级管理员，检查部门授权、流程参与人访问及头像上传。已有生成表沿用 Ant Design Vue，新导入的表默认 Element Plus。浏览器偏好按版本隔离，升级后可能需要重新登录。
+5. 回退前核对旧程序与新库的兼容性。必要时停写，成套恢复升级前的数据库、配置和前后端程序。
+
+`dev` 和 `master` 发布框架，附加业务模块在 `business` 分支独立维护。
 
 ## 参与贡献
 

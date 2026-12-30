@@ -36,9 +36,9 @@ TuoYu-Cloud 一键开发环境
                            没有 Docker 时检查本机的 MySQL、Redis、Nacos 能否连接，并给出提示
   down [参数]            停止并删除 compose 启动的容器（保留数据卷；加 -v 同时删除数据卷）
   status                 查看 .env、JDK、Maven、Docker，以及中间件与各服务端口的状态
-  monolith [--no-build] [--no-job] [程序参数...]
+  monolith [--no-build] [--job | --no-job] [程序参数...]
                          构建并启动单体（需要 JDK 21；构建会运行测试）。--no-build：已有 jar 时跳过构建；
-                         --no-job：不连接 SnailJob 服务端（本地不用定时任务时避免执行器持续注册失败）
+                         默认关闭定时任务。--job 开启，--no-job 关闭，覆盖 TUOYU_MONOLITH_JOB_ENABLED
   nacos-import [参数]    把 deploy/config/nacos 下的配置导入 Nacos，默认只预览；
                            --apply 导入，--apply --overwrite 覆盖内容不同的已有配置
   compose <core|full|monolith|extras> [docker compose 参数...]
@@ -357,12 +357,20 @@ cmd_status() {
 }
 
 cmd_monolith() {
-  local build=1 no_job=0 java mvn host
-  while [ "$#" -gt 0 ]; do
-    case "$1" in
-      --no-build) build=0; shift ;;
-      --no-job) no_job=1; shift ;;
-      *) break ;;
+  local build=1 java mvn host port enabled arg value job=''
+  local -a app_args=()
+  for arg in "$@"; do
+    case "$arg" in
+      --no-build) build=0 ;;
+      --job|--no-job|--snail-job.enabled|--snail-job.enabled=*)
+        case "$arg" in
+          --job|--snail-job.enabled=true) value=true ;;
+          --no-job|--snail-job.enabled=false) value=false ;;
+          *) fail "snail-job.enabled 只接受 true 或 false" ;;
+        esac
+        [ -z "$job" ] || [ "$job" = "$value" ] || fail "定时任务开关冲突"
+        job=$value ;;
+      *) app_args+=("$arg") ;;
     esac
   done
   [ -f "$MONOLITH_MODULE/pom.xml" ] || fail "找不到单体启动器模块 $MONOLITH_MODULE"
@@ -375,17 +383,26 @@ cmd_monolith() {
   fi
   info ""
   info "启动单体：http://localhost:8081（配置读取 deploy/config/nacos，地址与口令来自 .env；Ctrl+C 停止）"
-  if [ "$no_job" = 1 ]; then
-    info "定时任务已按 --no-job 关闭（不连接 SnailJob 服务端）"
-    set -- "$@" "--snail-job.enabled=false"
-  else
+  enabled=$(env_value TUOYU_MONOLITH_JOB_ENABLED)
+  if [ -n "$job" ]; then
+    enabled=$job
+    app_args+=("--snail-job.enabled=$job")
+  fi
+  if [ "$enabled" = true ]; then
     host=$(snailjob_host)
-    # 单体按地址直连 SnailJob 服务端，gRPC 端口默认 17888（与 tuoyu-job.yml 相同）
-    if ! tcp_open "$host" 17888; then
-      info "提示：SnailJob 服务端（$host:17888）未启动，单体的定时任务执行器会持续报注册失败；本地不用定时任务时加 --no-job 关闭"
+    port=$(env_value SNAIL_JOB_SERVER_PORT)
+    port=${port:-17888}
+    for arg in "${app_args[@]}"; do
+      case "$arg" in
+        --snail-job.server.host=*) host=${arg#*=} ;;
+        --snail-job.server.port=*) port=${arg#*=} ;;
+      esac
+    done
+    if ! tcp_open "$host" "$port"; then
+      info "提示：无法连接 SnailJob 服务端（$host:$port），请检查服务端或使用 --no-job"
     fi
   fi
-  exec "$java" -jar "$MONOLITH_JAR" "$@"
+  exec "$java" -jar "$MONOLITH_JAR" "${app_args[@]}"
 }
 
 cmd_nacos_import() {

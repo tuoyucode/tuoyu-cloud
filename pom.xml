@@ -19,9 +19,9 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <java.version>21</java.version>
 
-        <!-- Spring 生态依赖版本（4.1.2 修复 Tomcat、Jackson、Freemarker 的高危漏洞） -->
-        <spring-boot.version>4.1.2</spring-boot.version>
-        <spring-cloud.version>2025.1.2</spring-cloud.version>
+        <!-- Spring 生态依赖版本 -->
+        <spring-boot.version>4.1.4</spring-boot.version>
+        <spring-cloud.version>2025.1.6</spring-cloud.version>
         <spring-boot-admin.version>4.1.1</spring-boot-admin.version>
         <spring-ai.version>2.0.1</spring-ai.version>
         <springdoc.version>3.1.1</springdoc.version>
@@ -35,6 +35,7 @@
         <anyline.version>8.7.3-20260306</anyline.version>
         <easy-es.version>3.0.2</easy-es.version>
         <elasticsearch-client.version>7.17.28</elasticsearch-client.version>
+        <parsson.version>1.1.8</parsson.version>
 
         <!-- 安全认证与加密相关依赖版本 -->
         <satoken.version>1.46.0</satoken.version>
@@ -433,6 +434,12 @@
                 <groupId>org.elasticsearch.client</groupId>
                 <artifactId>elasticsearch-rest-client</artifactId>
                 <version>${elasticsearch-client.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.eclipse.parsson</groupId>
+                <artifactId>parsson</artifactId>
+                <version>${parsson.version}</version>
             </dependency>
 
             <!-- skywalking 整合 logback -->

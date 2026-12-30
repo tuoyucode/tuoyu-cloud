@@ -53,6 +53,9 @@ jobs:
         # push 时检查当前分支，PR 时按合并的目标分支检查
         run: python3 tools/ci/check_branch_scope.py "${{ github.base_ref || github.ref_name }}"
 
+      - name: 检查版本一致性
+        run: python3 tools/ci/check_release_versions.py
+
       - name: 禁止在 pom 中跳过测试
         run: |
           if grep -rn --include=pom.xml -E '<skipTests>\s*true|<maven\.test\.skip>\s*true' .; then
@@ -78,7 +81,7 @@ jobs:
             -exec grep -hoE '\$\{TUOYU_[A-Z0-9_]+' {} + | sed 's/^\${//' | sort -u >> /tmp/referenced.txt
           sort -u -o /tmp/referenced.txt /tmp/referenced.txt
           # 第三方登录变量按平台统一说明，不逐个登记
-          grep -oE '^TUOYU_[A-Z0-9_]+' .env.example | sort -u > /tmp/documented.txt
+          sed -nE 's/^(# )?(TUOYU_[A-Z0-9_]+)=.*/\2/p' .env.example | sort -u > /tmp/documented.txt
           missing=$(comm -23 /tmp/referenced.txt /tmp/documented.txt | grep -v '^TUOYU_SOCIAL_' || true)
           if [ -n "$missing" ]; then
             echo "::error::以下环境变量未登记在 .env.example：$missing"
@@ -193,6 +196,14 @@ jobs:
       - name: 构建扩展模块及其依赖
         # 需要直接指定子模块：只写聚合模块 tuoyu-extensions 时，-am 不会带上它的子模块
         run: mvn -B -ntp clean verify -P extensions -pl :tuoyu-ai,:tuoyu-snailai-server -am
+
+      - name: 上传测试报告
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-extensions
+          path: '**/target/surefire-reports/'
+          if-no-files-found: ignore
 
   # 业务模块（tuoyu-business）只在业务分支上存在，dev 上自动跳过。完整构建一次（-P business），
   # 同时检查带业务模块的单体、依赖规则（框架不依赖业务模块）、业务模块菜单中的权限码，以及业务库的迁移（Testcontainers）
@@ -314,9 +325,27 @@ jobs:
       - name: 依赖漏洞扫描（高危、严重阻断）
         if: ${{ !cancelled() && steps.trivy.outcome == 'success' }}
         run: |
-          "$RUNNER_TEMP/trivy" sbom --cache-dir ~/.cache/trivy --scanners vuln \
+          set -euo pipefail
+          status=0
+          "$RUNNER_TEMP/trivy" sbom --quiet --cache-dir ~/.cache/trivy --scanners vuln \
             --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml \
-            target/bom-runtime.json
+            --format json --output target/trivy-report.json target/bom-runtime.json || status=$?
+          "$RUNNER_TEMP/trivy" --cache-dir ~/.cache/trivy --version | tee target/trivy-version.txt
+          if [[ -s target/trivy-report.json ]]; then
+            "$RUNNER_TEMP/trivy" convert --scanners vuln --format table target/trivy-report.json | tee target/trivy-report.txt
+          fi
+          exit "$status"
+
+      - name: 上传漏洞扫描报告
+        if: ${{ !cancelled() && steps.trivy.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: |
+            target/trivy-report.json
+            target/trivy-report.txt
+            target/trivy-version.txt
+          retention-days: 14
 
       - name: 上传 SBOM
         if: ${{ !cancelled() && steps.sbom.outcome == 'success' }}

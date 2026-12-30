@@ -1,6 +1,6 @@
 # TuoYu-Cloud
 
-> A production-ready, open-source Java microservice framework: secure by default, verifiable quality, monolith and microservices from one codebase, cloud native, fully open source.
+> An open-source Java framework for monoliths and microservices, with Element Plus and Ant Design Vue admin apps.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![JDK](https://img.shields.io/badge/JDK-21-green.svg)
@@ -33,6 +33,16 @@ JDK 21 · Spring Boot 4.1 · Spring Cloud 2025.1 · Nacos 2.x · Apache Dubbo 3 
 
 **Requirements:** JDK 21, Maven 3.9, MySQL 8 or PostgreSQL (set `TUOYU_DB_TYPE=postgresql`), Redis 6+; the microservice mode also needs Nacos 2.x (verified with 2.5), the monolith does not
 
+### Run the monolith locally
+
+1. Run `java tools/secrets/GenerateEnv.java` from the repository root if you have no `.env`. Check database and Redis settings. Create empty `tuoyu-cloud` and `tuoyu-workflow` databases and start Redis.
+2. Run `./dev monolith` (`.\dev.ps1 monolith` on Windows). In the matching [frontend checkout](https://gitee.com/tuoyucode/tuoyu-cloud-frontend), run `pnpm install` and `pnpm dev:ele`. Open `http://localhost:5777` and sign in as `admin` with `TUOYU_ADMIN_INITIAL_PASSWORD` from `.env`. Ant Design Vue remains available via `pnpm dev:antd` on port 5666. File uploads require object storage.
+3. Local scheduling is off by default. To use it, create `tuoyu-job`, start SnailJob and match the `tuoyu_group` token for the active namespace to `TUOYU_SNAILJOB_TOKEN`. Keep the token configured even when scheduling is off. Set `TUOYU_MONOLITH_JOB_ENABLED=true` or pass `--job`. Use `--no-job` to disable it. Command-line flags take priority. The default endpoint is `127.0.0.1:17888`. Override it with `TUOYU_SNAILJOB_SERVER_HOST` and `--snail-job.server.port=17988`.
+
+Full monolith Compose enables the executor by default. The lite overlay disables it. The standalone `tuoyu-job` service stays enabled by default.
+
+### Build and deploy
+
 ```bash
 mvn clean verify
 ```
@@ -45,6 +55,16 @@ Database schemas are migrated automatically on startup (Flyway; create the empty
 - **docker compose:** core, full and monolith stacks plus optional add-ons such as Nginx; see [deploy/docker/README.md](deploy/docker/README.md) (in Chinese).
 
 No secrets are stored in the repository. Generate a local `.env` with `java tools/secrets/GenerateEnv.java`; see [.env.example](.env.example) for all variables. On startup every service runs self-checks and, in production, refuses to start with weak passwords, published keys or unsafe settings.
+
+## Upgrading from alpha.1 to alpha.2
+
+- Use matching frontend and backend versions. Pause writes and back up databases, configuration and application packages. On MySQL and PostgreSQL the system service or monolith applies V9–V11 on startup. With Flyway disabled, apply the [migrations](deploy/sql/upgrade/README.md) in order. Oracle scripts are for reference only.
+- Merge `datasource.yml` and `tuoyu-gen.yml` into Nacos and restart affected services. The import tool supports the Nacos 3 configuration API. Use Nacos 2.x at runtime. For the monolith update these files and `tuoyu-boot-all.yml` under `TUOYU_CONFIG_DIR`, check scheduling and restart locally.
+- Match the database session and JVM time zones. The production check compares the JVM zone with `tuoyu.timezone.expected` (default `Asia/Shanghai`). Set the JVM zone with `-Duser.timezone=Asia/Shanghai`.
+- Verify custom organization data, role assignments, workflow access and avatar uploads. Only super administrators can modify shared dictionaries, parameters and clients. Existing generator entries retain Ant Design Vue. New ones default to Element Plus. Preferences are versioned and you may need to sign in again.
+- Check schema compatibility before rolling back. Restore the database, configuration and both applications together if needed.
+
+Framework releases come from `dev` and `master`. Optional business modules live on `business`.
 
 ## License
 

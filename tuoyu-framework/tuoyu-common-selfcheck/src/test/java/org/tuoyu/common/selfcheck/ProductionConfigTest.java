@@ -109,6 +109,20 @@ class ProductionConfigTest {
     }
 
     @Test
+    @DisplayName("单体按需启用任务执行器，独立任务服务默认启用")
+    void monolithJobSwitchShouldOnlyAffectMonolith() throws IOException {
+        StandardEnvironment monolith = environmentOf(List.of("tuoyu-boot-all.yml", "tuoyu-job.yml"));
+        StandardEnvironment job = environmentOf(List.of("tuoyu-job.yml"));
+        assertEquals("false", monolith.getProperty("snail-job.enabled"));
+        assertEquals("true", job.getProperty("snail-job.enabled"));
+
+        monolith.getPropertySources().addFirst(new MapPropertySource("jobSwitch", Map.of("TUOYU_MONOLITH_JOB_ENABLED", "true")));
+        job.getPropertySources().addFirst(new MapPropertySource("jobSwitch", Map.of("TUOYU_MONOLITH_JOB_ENABLED", "false")));
+        assertEquals("true", monolith.getProperty("snail-job.enabled"));
+        assertEquals("true", job.getProperty("snail-job.enabled"));
+    }
+
+    @Test
     @DisplayName("单体按实际加载顺序组合全部模块的配置后，通过生产检查；它是入口，只信任回环地址")
     void monolithShouldPassProductionChecks() throws IOException {
         // 与 tuoyu-boot-all 的 application.yml 中的导入顺序相反（越靠前优先级越高）

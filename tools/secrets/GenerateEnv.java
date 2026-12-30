@@ -107,6 +107,7 @@ public class GenerateEnv {
         env.put("TUOYU_MONITOR_PASSWORD", monitorPassword);
         env.put("TUOYU_GRAFANA_ADMIN_PASSWORD", alnum(24));
         env.put("# ---------- 任务调度 / AI ----------", null);
+        env.put("# 单体直连 SnailJob 时设置 TUOYU_MONOLITH_JOB_ENABLED=true，完整单体 Compose 默认开启", null);
         env.put("TUOYU_SNAILJOB_TOKEN", snailJobToken);
         env.put("TUOYU_SNAILJOB_ADMIN_PASSWORD", alnum(24));
         env.put("TUOYU_SNAILAI_TOKEN", snailAiToken);

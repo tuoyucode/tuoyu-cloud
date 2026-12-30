@@ -7,6 +7,7 @@
 | `compose-core.yml` | MySQL、Redis、Nacos + 网关、认证、系统、资源 | 微服务方式的最小部署；本地开发时只启动其中的中间件 |
 | `compose-full.yml` | core 的全部内容（`include`）+ 工作流、代码生成、SnailJob 服务端与执行器、监控中心、MinIO | 微服务方式的完整部署 |
 | `compose-monolith.yml` | MySQL、Redis、单体（`tuoyu-boot-all`）+ SnailJob 服务端 | 单体方式，不需要 Nacos |
+| `compose-monolith-lite.yml` | 覆盖单体编排，关闭任务执行器和调度服务 | 与 `compose-monolith.yml` 叠加使用 |
 | `compose-extras.yml` | 按 profile 开启的附加组件：PostgreSQL、ELK、SkyWalking、Prometheus / Grafana、RocketMQ、RabbitMQ、Kafka、Seata、ShardingSphere-Proxy、Nginx、AI 扩展 | 叠加在 full（或 core）之上，不能单独使用 |
 
 共同约定：
@@ -75,8 +76,16 @@ docker compose --env-file .env -f deploy/docker/compose-monolith.yml up -d --bui
 - 单体不需要 Nacos：从 `TUOYU_CONFIG_DIR`（容器中为 `/app/config`）读取与 Nacos 相同的配置文件。镜像中带有一份副本，compose 再把仓库的 `deploy/config/nacos` 只读挂载上去，修改后重启即可生效；
 - 单体镜像的构建上下文是仓库根目录，`tuoyu-boot/tuoyu-boot-all/Dockerfile.dockerignore` 只放行配置目录与 jar（需要 BuildKit，Docker 23 起默认开启）；
 - 对外端口与网关相同（`8081`），前端访问的地址与微服务方式一致；单体在 compose 网络中也有别名 `tuoyu-gateway`，Nginx 在两种方式下使用同一个上游地址；
-- 定时任务：目前按“SnailJob 服务端作为第二个进程随单体一起部署”编写，默认启用。SnailJob 服务端不连接 Nacos，改为直接读取挂载的 `datasource.yml` 与 `tuoyu-snailjob-server.yml`；单体中的执行器直接连接 `tuoyu-snailjob-server`。不需要定时任务时只启动前三个服务：
-  `docker compose --env-file .env -f deploy/docker/compose-monolith.yml up -d mysql redis tuoyu-boot-all`
+- 完整模式默认启用执行器。SnailJob 服务端从挂载的配置读取数据库连接，完成 `tuoyu-job` 迁移并通过健康检查后，`snailjob-token-init` 只替换令牌占位值。初始化成功后单体才启动，直连 `tuoyu-snailjob-server:17888`。已有库请核对当前命名空间下 `tuoyu_group` 的令牌与 `TUOYU_SNAILJOB_TOKEN` 一致。
+- `TUOYU_MONOLITH_JOB_ENABLED=false` 只关闭执行器，完整编排仍启动服务端。若同时省去调度服务端和初始化任务，使用下方精简模式。两种模式都保留 `.env` 中的令牌。
+
+### 精简单体
+
+精简覆盖文件使用 `!override`，需要 Docker Compose 2.24.4 或更高版本。它只启动 MySQL、Redis 和单体。切换前先用当前模式的文件组合执行 `down`，保留数据卷。以后查看日志、停止或重启时使用相同的两个 `-f` 参数。
+
+```bash
+docker compose --env-file .env -f deploy/docker/compose-monolith.yml -f deploy/docker/compose-monolith-lite.yml up -d --build
+```
 
 ### 在两种部署方式之间切换
 

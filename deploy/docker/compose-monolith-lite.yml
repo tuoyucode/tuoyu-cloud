@@ -1,0 +1,14 @@
+# 与 compose-monolith.yml 叠加使用。精简部署只启动单体及其数据库和缓存。
+services:
+  tuoyu-boot-all:
+    environment:
+      TUOYU_MONOLITH_JOB_ENABLED: "false"
+    depends_on: !override
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  tuoyu-snailjob-server:
+    profiles: [scheduler]
+  snailjob-token-init:
+    profiles: [scheduler]

@@ -6,8 +6,7 @@
 #
 # - 不需要 Nacos：单体从 TUOYU_CONFIG_DIR（/app/config，挂载自 deploy/config/nacos）读取与 Nacos 相同的配置；
 # - 对外端口与微服务的网关相同（8081），前端访问的地址在两种部署方式下一致；
-# - 定时任务：目前按“SnailJob 服务端作为第二个进程随单体一起部署”编写（默认启用）。
-#   不需要定时任务时只启动前三个服务：... up -d mysql redis tuoyu-boot-all
+# - 单体等待调度服务端就绪并完成令牌初始化。仅需 MySQL、Redis 和单体时叠加 compose-monolith-lite.yml。
 # - 项目名与 core、full 相同（tuoyu），共用 MySQL、Redis 数据卷：在两种部署方式之间切换时数据不用迁移，
 #   切换前先停掉另一套（docker compose ... down），启动时加 --remove-orphans 清理另一套留下的容器。
 
@@ -110,7 +109,8 @@ services:
       TUOYU_DB_USERNAME: root
       TUOYU_REDIS_HOST: redis
       TUOYU_REDIS_PORT: "6379"
-      # 单体中没有注册中心，任务执行器直接连接 SnailJob 服务端（服务端未启动时执行器会持续重连，不影响其他功能）
+      # 单体执行器通过容器名直连 SnailJob 服务端。
+      TUOYU_MONOLITH_JOB_ENABLED: "${TUOYU_MONOLITH_JOB_ENABLED:-true}"
       TUOYU_SNAILJOB_SERVER_HOST: tuoyu-snailjob-server
     ports:
       - "8081:8081"
@@ -128,6 +128,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      snailjob-token-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     stop_grace_period: 60s
     healthcheck: *java-healthcheck

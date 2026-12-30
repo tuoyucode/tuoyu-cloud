@@ -41,6 +41,8 @@ TuoYu-Cloud 是一个通用的 Java 微服务框架，**同一套代码既可以
 
 ## 构建与检查
 
+根 POM 与三个 BOM 的 `revision`、Compose 中的框架镜像标签及单体 Dockerfile 构建示例必须一致。运行 `python tools/ci/check_release_versions.py` 检查。
+
 需要 JDK 21 与 Maven 3.9。
 
 ```bash

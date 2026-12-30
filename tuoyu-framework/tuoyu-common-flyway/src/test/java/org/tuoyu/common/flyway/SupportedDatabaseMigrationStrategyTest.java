@@ -202,11 +202,12 @@ class SupportedDatabaseMigrationStrategyTest {
     @DisplayName("迁移目录中的 {vendor} 由框架替换（Flyway 本身不认识它，不替换就找不到任何迁移脚本）")
     void shouldResolveVendorPlaceholder() {
         Flyway flyway = Flyway.configure().dataSource("jdbc:mysql://localhost/tuoyu-cloud", "root", "x")
-            .locations(FlywayConventions.location("cloud")).cleanDisabled(true).load();
+            .locations(FlywayConventions.location("cloud")).target("9").cleanDisabled(true).load();
 
         Flyway resolved = SupportedDatabaseMigrationStrategy.resolveVendor(flyway, "postgresql");
 
         assertEquals("classpath:db/migration/cloud/postgresql", resolved.getConfiguration().getLocations()[0].getDescriptor());
+        assertEquals("9", resolved.getConfiguration().getTarget().getVersion());
         assertTrue(resolved.getConfiguration().isCleanDisabled(), "其他配置保持不变");
         assertEquals("jdbc:mysql://localhost/tuoyu-cloud", resolved.getConfiguration().getUrl());
         Flyway plain = Flyway.configure().locations("classpath:db/migration/cloud/mysql").load();

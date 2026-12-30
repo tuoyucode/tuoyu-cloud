@@ -316,10 +316,10 @@ class MigrationIntegrationTest {
         String database = "workspace-defaults";
         vendor.createDatabase(database);
         try (URLClassLoader loader = migrationsOf(owner.module()); Connection connection = vendor.connect(database)) {
-            flyway(loader, vendor, database, owner.migration(), "9").migrate();
+            migrateTo(loader, vendor, database, owner.migration(), "9");
             String grants = scalar(connection, "select count(*) from sys_role_menu");
             String assignments = scalar(connection, "select count(*) from sys_user_post");
-            flyway(loader, vendor, database, owner.migration(), "10").migrate();
+            migrateTo(loader, vendor, database, owner.migration(), "10");
 
             assertEquals("tuoyu 工作空间", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000100"));
             assertEquals("应用研发组", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000103"));
@@ -339,7 +339,7 @@ class MigrationIntegrationTest {
             assertEquals("workspace_lead", scalar(connection, "select role_key from sys_role where role_id = 1761300000000000003"));
             assertEquals(grants, scalar(connection, "select count(*) from sys_role_menu"));
 
-            flyway(loader, vendor, database, owner.migration(), "11").migrate();
+            migrateTo(loader, vendor, database, owner.migration(), "11");
             reapplyWorkspaceDefaults(connection, owner, vendor, "V11__localize_workspace_brand.sql");
             assertEquals("拓宇工作空间", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000100"));
             assertEquals("欢迎使用拓宇工作空间", scalar(connection, "select notice_title from sys_notice where notice_id = 1761800000000000001"));
@@ -355,7 +355,7 @@ class MigrationIntegrationTest {
         vendor.createDatabase(database);
         try (URLClassLoader loader = migrationsOf(owner.module()); Connection connection = vendor.connect(database);
              Statement statement = connection.createStatement()) {
-            flyway(loader, vendor, database, owner.migration(), "9").migrate();
+            migrateTo(loader, vendor, database, owner.migration(), "9");
             statement.executeUpdate("update sys_dept set dept_name = '我的团队', phone = '13900000001', email = 'team@example.invalid'"
                 + " where dept_id = 1761000000000000101");
             statement.executeUpdate("update sys_dept set tenant_id = 'another' where dept_id = 1761000000000000102");
@@ -367,7 +367,7 @@ class MigrationIntegrationTest {
             statement.executeUpdate("update sys_notice set notice_content = '我的公告内容' where notice_id = 1761800000000000001");
             statement.executeUpdate("update sys_dept set dept_name = '我的工作空间' where dept_id = 1761000000000000100");
 
-            flyway(loader, vendor, database, owner.migration(), "11").migrate();
+            migrateTo(loader, vendor, database, owner.migration(), "11");
             assertEquals("我的工作空间", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000100"));
             assertEquals("我的团队", scalar(connection, "select dept_name from sys_dept where dept_id = 1761000000000000101"));
             assertEquals("13900000001", scalar(connection, "select phone from sys_dept where dept_id = 1761000000000000101"));
@@ -477,17 +477,21 @@ class MigrationIntegrationTest {
      * 与服务启动时相同的 Flyway 配置：框架约定 + 指定服务的迁移脚本
      */
     private static Flyway flyway(ClassLoader loader, Vendor vendor, String database, String migration) {
-        return flyway(loader, vendor, database, migration, null);
+        return configuration(loader, vendor, database, migration).load();
     }
 
-    private static Flyway flyway(ClassLoader loader, Vendor vendor, String database, String migration, String target) {
+    private static void migrateTo(ClassLoader loader, Vendor vendor, String database, String migration, String target) {
+        Flyway configured = configuration(loader, vendor, database, migration).target(target).load();
+        Flyway resolved = SupportedDatabaseMigrationStrategy.resolveVendor(configured, vendor.id);
+        resolved.migrate();
+        assertEquals(target, resolved.info().current().getVersion().getVersion());
+    }
+
+    private static FluentConfiguration configuration(ClassLoader loader, Vendor vendor, String database, String migration) {
         FluentConfiguration configuration = Flyway.configure(loader)
             .dataSource(vendor.url(database), vendor.container().getUsername(), vendor.container().getPassword());
         FlywayConventions.apply(configuration, migration);
-        if (target != null) {
-            configuration.target(target);
-        }
-        return configuration.load();
+        return configuration;
     }
 
     /**
